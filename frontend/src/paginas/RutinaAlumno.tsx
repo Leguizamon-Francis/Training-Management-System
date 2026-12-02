@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useParams } from "react-router";
 import { ErrorApi } from "../api/cliente";
-import { rutinaAlumnoApi, type ClaveSemana, type EjercicioPlanilla } from "../api/rutinaAlumno";
+import { rutinaAlumnoApi, type ClaveSemana, type DiaModelo3, type EjercicioModelo3, type EjercicioPlanilla } from "../api/rutinaAlumno";
 import Cargando from "../componentes/Cargando";
 import { Logo } from "../componentes/Iconos";
 import { useCarga } from "../hooks/useCarga";
 import { formatearFecha } from "../utils/formato";
 
-// Pantalla del alumno (sin usuario, con el link que le pasó el profesor): elige el día y la semana, ve todos los
-// ejercicios de ese día y puede cambiar cualquier casillero. Lo que escribe se guarda solo, a los pocos segundos.
+// Pantalla del alumno (sin usuario, con el link que le pasó el profesor): elige el día (y en la "Planilla 6 semanas",
+// la semana), ve todos los ejercicios de ese día y puede cambiar cualquier casillero. Lo que escribe se guarda solo,
+// a los pocos segundos. En "Modelo Rutina 3" las cuentas (volumen, totales, progreso) las hace el servidor y vuelven
+// con cada guardado.
 
 const ESPERA_GUARDADO_MS = 1000;
 const REINTENTO_MS = 5000;
@@ -35,9 +37,7 @@ export default function RutinaAlumno() {
   const { centro = "", link = "" } = useParams();
   const { datos, error } = useCarga(() => rutinaAlumnoApi.obtener(centro, link), [centro, link]);
   const [valores, setValores] = useState<Record<string, string>>({});
-  const [dia, setDia] = useState<number | null>(null);
-  const [semana, setSemana] = useState<number | null>(null);
-  const [verVacios, setVerVacios] = useState(false);
+  const [calculados, setCalculados] = useState<Record<string, string>>({});
   const [estado, setEstado] = useState<Estado>("guardado");
 
   const pendientes = useRef<Record<string, string>>({}); // cambios todavía sin guardar
@@ -45,7 +45,9 @@ export default function RutinaAlumno() {
   const temporizador = useRef<number | undefined>(undefined);
 
   useEffect(() => {
-    if (datos) setValores(datos.valores);
+    if (!datos) return;
+    setValores(datos.valores);
+    setCalculados(datos.calculados);
   }, [datos]);
 
   const guardar = useCallback(async () => {
@@ -56,7 +58,7 @@ export default function RutinaAlumno() {
     enCurso.current = true;
     setEstado("guardando");
     try {
-      await rutinaAlumnoApi.guardar(centro, link, cambios);
+      setCalculados(await rutinaAlumnoApi.guardar(centro, link, cambios));
       enCurso.current = false;
       if (Object.keys(pendientes.current).length > 0) void guardar(); // lo que se escribió mientras tanto
       else setEstado("guardado");
@@ -107,18 +109,11 @@ export default function RutinaAlumno() {
   }
 
   const v = (campo: string) => valores[campo] ?? "";
-
-  // Días con algún ejercicio escrito (si no hay ninguno, se ofrecen todos).
-  const conEjercicios = datos.dias.map((d) => d.ejercicios.some((e) => v(e.ejercicio).trim()));
-  const diasVisibles = datos.dias.map((d, i) => ({ ...d, indice: i })).filter((_, i) => conEjercicios[i] || !conEjercicios.some(Boolean));
-  const cantidadSemanas = datos.dias[0]?.ejercicios[0]?.semanas.length ?? 0;
-
-  const ejercicios = dia !== null && semana !== null ? datos.dias[dia].ejercicios : [];
-  const tieneAlgo = (e: EjercicioPlanilla) =>
-    [e.ejercicio, e.numero, e.notas, e.rm].some((campo) => v(campo).trim()) ||
-    Object.values(e.semanas[semana ?? 0]).flat().some((campo) => v(campo).trim());
-  const llenos = ejercicios.filter(tieneAlgo);
-  const vacios = ejercicios.filter((e) => !tieneAlgo(e));
+  const indicador = (
+    <p className={`indicador-guardado estado-${estado}`} role="status">
+      {TEXTO_ESTADO[estado]}
+    </p>
+  );
 
   return (
     <main className="rutina-alumno">
@@ -128,21 +123,85 @@ export default function RutinaAlumno() {
         {datos.deporte && `${datos.deporte} · `}
         Del {formatearFecha(datos.desde)} al {formatearFecha(datos.hasta)}
       </p>
+      {datos.modelo === "MODELO_RUTINA_3" ? (
+        <VistaModelo3
+          dias={datos.dias}
+          bloques={datos.bloques}
+          marcado={datos.marcado}
+          v={v}
+          calculado={(campo) => calculados[campo] ?? ""}
+          cambiar={cambiar}
+          indicador={indicador}
+        />
+      ) : (
+        <VistaPlanilla6Semanas dias={datos.dias} v={v} cambiar={cambiar} indicador={indicador} />
+      )}
+    </main>
+  );
+}
 
+// Chips para elegir el día: solo los que tienen algún ejercicio escrito (si no hay ninguno, todos).
+interface PropsChipsDia {
+  titulos: string[];
+  conEjercicios: boolean[];
+  dia: number | null;
+  elegir: (dia: number) => void;
+}
+
+function ChipsDia({ titulos, conEjercicios, dia, elegir }: PropsChipsDia) {
+  const ninguno = !conEjercicios.some(Boolean);
+  return (
+    <div className="selector-chips" role="group" aria-label="Día">
+      {titulos.map((titulo, i) =>
+        conEjercicios[i] || ninguno ? (
+          <button key={i} type="button" className={dia === i ? "chip chip-activo" : "chip"} aria-pressed={dia === i} onClick={() => elegir(i)}>
+            {titulo.replace("Dia", "Día")}
+          </button>
+        ) : null,
+      )}
+    </div>
+  );
+}
+
+function BotonVacios({ cantidad, abierto, cambiar }: { cantidad: number; abierto: boolean; cambiar: () => void }) {
+  if (cantidad === 0) return null;
+  return (
+    <button type="button" className="boton-secundario boton-ancho" onClick={cambiar}>
+      {abierto ? "Ocultar ejercicios vacíos" : `Mostrar ejercicios vacíos (${cantidad})`}
+    </button>
+  );
+}
+
+interface PropsVista {
+  v: (campo: string) => string;
+  cambiar: (campo: string, valor: string) => void;
+  indicador: ReactNode;
+}
+
+// ---------- "Planilla 6 semanas": día y semana ----------
+
+function VistaPlanilla6Semanas({ dias, v, cambiar, indicador }: PropsVista & { dias: { titulo: string; ejercicios: EjercicioPlanilla[] }[] }) {
+  const [dia, setDia] = useState<number | null>(null);
+  const [semana, setSemana] = useState<number | null>(null);
+  const [verVacios, setVerVacios] = useState(false);
+
+  const cantidadSemanas = dias[0]?.ejercicios[0]?.semanas.length ?? 0;
+  const ejercicios = dia !== null && semana !== null ? dias[dia].ejercicios : [];
+  const tieneAlgo = (e: EjercicioPlanilla) =>
+    [e.ejercicio, e.numero, e.notas, e.rm].some((campo) => v(campo).trim()) ||
+    Object.values(e.semanas[semana ?? 0]).flat().some((campo) => v(campo).trim());
+  const llenos = ejercicios.filter(tieneAlgo);
+  const vacios = ejercicios.filter((e) => !tieneAlgo(e));
+
+  return (
+    <>
       <div className="rutina-alumno-barra">
-        <div className="selector-chips" role="group" aria-label="Día">
-          {diasVisibles.map((d) => (
-            <button
-              key={d.indice}
-              type="button"
-              className={dia === d.indice ? "chip chip-activo" : "chip"}
-              aria-pressed={dia === d.indice}
-              onClick={() => setDia(d.indice)}
-            >
-              {d.titulo.replace("Dia", "Día")}
-            </button>
-          ))}
-        </div>
+        <ChipsDia
+          titulos={dias.map((d) => d.titulo)}
+          conEjercicios={dias.map((d) => d.ejercicios.some((e) => v(e.ejercicio).trim()))}
+          dia={dia}
+          elegir={setDia}
+        />
         {dia !== null && (
           <div className="selector-chips" role="group" aria-label="Semana">
             {Array.from({ length: cantidadSemanas }, (_, s) => (
@@ -158,9 +217,7 @@ export default function RutinaAlumno() {
             ))}
           </div>
         )}
-        <p className={`indicador-guardado estado-${estado}`} role="status">
-          {TEXTO_ESTADO[estado]}
-        </p>
+        {indicador}
       </div>
 
       {dia === null ? (
@@ -173,14 +230,10 @@ export default function RutinaAlumno() {
           {(verVacios ? ejercicios : llenos).map((e) => (
             <Ejercicio key={e.ejercicio} ejercicio={e} semana={semana} v={v} cambiar={cambiar} />
           ))}
-          {vacios.length > 0 && (
-            <button type="button" className="boton-secundario boton-ancho" onClick={() => setVerVacios(!verVacios)}>
-              {verVacios ? "Ocultar ejercicios vacíos" : `Mostrar ejercicios vacíos (${vacios.length})`}
-            </button>
-          )}
+          <BotonVacios cantidad={vacios.length} abierto={verVacios} cambiar={() => setVerVacios(!verVacios)} />
         </>
       )}
-    </main>
+    </>
   );
 }
 
@@ -273,5 +326,179 @@ function Ejercicio({ ejercicio: e, semana, v, cambiar }: PropsEjercicio) {
       {texto(campos.anotaciones[0], "Anotaciones", true)}
       {texto(campos.correcciones[0], "Correcciones", true)}
     </article>
+  );
+}
+
+// ---------- "Modelo Rutina 3": cinco días, con totales y progreso ----------
+
+interface PropsModelo3 extends PropsVista {
+  dias: DiaModelo3[];
+  bloques: string[];
+  marcado: string; // valor guardado de "Completado" tildado
+  calculado: (campo: string) => string;
+}
+
+function VistaModelo3({ dias, bloques, marcado, v, calculado, cambiar, indicador }: PropsModelo3) {
+  const [dia, setDia] = useState<number | null>(null);
+  const [verVacios, setVerVacios] = useState(false);
+
+  // El bloque no cuenta: todas las filas traen uno de entrada.
+  const tieneAlgo = (e: EjercicioModelo3) =>
+    [e.ejercicio, e.series, e.repeticiones, e.peso, e.descanso, e.info, e.completado, e.intensidad].some((campo) => v(campo).trim());
+  const actual = dia !== null ? dias[dia] : null;
+  const ejercicios = actual?.ejercicios ?? [];
+  const llenos = ejercicios.filter(tieneAlgo);
+  const vacios = ejercicios.filter((e) => !tieneAlgo(e));
+
+  return (
+    <>
+      <div className="rutina-alumno-barra">
+        <ChipsDia
+          titulos={dias.map((d) => d.titulo)}
+          conEjercicios={dias.map((d) => d.ejercicios.some((e) => v(e.ejercicio).trim()))}
+          dia={dia}
+          elegir={setDia}
+        />
+        {indicador}
+      </div>
+
+      {!actual ? (
+        <p className="texto-suave">Elegí el día.</p>
+      ) : (
+        <>
+          <TotalesDia dia={actual} calculado={calculado} />
+          {llenos.length === 0 && <p className="texto-suave">Este día todavía no tiene ejercicios.</p>}
+          {(verVacios ? ejercicios : llenos).map((e) => (
+            <EjercicioDia key={e.ejercicio} ejercicio={e} bloques={bloques} marcado={marcado} v={v} calculado={calculado} cambiar={cambiar} />
+          ))}
+          <BotonVacios cantidad={vacios.length} abierto={verVacios} cambiar={() => setVerVacios(!verVacios)} />
+        </>
+      )}
+    </>
+  );
+}
+
+function TotalesDia({ dia, calculado }: { dia: DiaModelo3; calculado: (campo: string) => string }) {
+  const progreso = Math.min(100, Number.parseInt(calculado(dia.totales.progreso), 10) || 0);
+  const totales = [
+    { titulo: "Ejercicios", valor: calculado(dia.totales.ejercicios) },
+    { titulo: "Series", valor: calculado(dia.totales.series) },
+    { titulo: "Volumen (kg)", valor: calculado(dia.totales.volumen) },
+  ];
+  return (
+    <section className="totales-alumno" aria-label="Totales del día">
+      {totales.map((total) => (
+        <div key={total.titulo} className="tarjeta total-alumno">
+          <span>{total.titulo}</span>
+          <strong>{total.valor || "0"}</strong>
+        </div>
+      ))}
+      <div className="tarjeta total-alumno">
+        <span>Progreso</span>
+        <strong>{progreso} %</strong>
+        <div className="barra-progreso-alumno" role="progressbar" aria-valuenow={progreso} aria-valuemin={0} aria-valuemax={100} aria-label="Progreso del día">
+          <div style={{ width: `${progreso}%` }} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+interface PropsEjercicioDia {
+  ejercicio: EjercicioModelo3;
+  bloques: string[];
+  marcado: string;
+  v: (campo: string) => string;
+  calculado: (campo: string) => string;
+  cambiar: (campo: string, valor: string) => void;
+}
+
+function EjercicioDia({ ejercicio: e, bloques, marcado, v, calculado, cambiar }: PropsEjercicioDia) {
+  const texto = (campo: string, etiqueta: string, varias = false) => (
+    <label className="campo">
+      {etiqueta}
+      {varias ? (
+        <TextoQueCrece valor={v(campo)} cambiar={(valor) => cambiar(campo, valor)} />
+      ) : (
+        <input type="text" value={v(campo)} onChange={(ev) => cambiar(campo, ev.target.value)} />
+      )}
+    </label>
+  );
+  const hecho = v(e.completado) === marcado;
+
+  return (
+    <article className={hecho ? "tarjeta ejercicio-alumno ejercicio-hecho" : "tarjeta ejercicio-alumno"}>
+      <div className="ejercicio-alumno-titulo">
+        <TextoQueCrece valor={v(e.ejercicio)} cambiar={(valor) => cambiar(e.ejercicio, valor)} etiqueta="Ejercicio" placeholder="Ejercicio" />
+      </div>
+      <label className="completado-alumno">
+        <input type="checkbox" checked={hecho} onChange={(ev) => cambiar(e.completado, ev.target.checked ? marcado : "")} />
+        Completado
+      </label>
+
+      <label className="campo">
+        Bloque
+        <select value={v(e.bloque)} onChange={(ev) => cambiar(e.bloque, ev.target.value)}>
+          {!bloques.includes(v(e.bloque)) && <option value="">Elegí el bloque</option>}
+          {bloques.map((bloque) => (
+            <option key={bloque}>{bloque}</option>
+          ))}
+        </select>
+      </label>
+      <div className="ejercicio-alumno-tres">
+        {texto(e.series, "Series")}
+        {texto(e.repeticiones, "Reps")}
+        {texto(e.peso, "Peso (kg)")}
+      </div>
+      <p className="volumen-alumno">
+        Volumen: <output>{calculado(e.volumen) ? `${calculado(e.volumen)} kg` : "-"}</output>
+      </p>
+      <div className="ejercicio-alumno-dos">
+        {texto(e.descanso, "Descanso", true)}
+        {texto(e.intensidad, "Intensidad", true)}
+      </div>
+      {texto(e.info, "Info del ejercicio", true)}
+    </article>
+  );
+}
+
+// Cuadro de texto que crece con lo escrito: en el celular se lee todo sin deslizar adentro del cuadro.
+interface PropsTextoQueCrece {
+  valor: string;
+  cambiar: (valor: string) => void;
+  etiqueta?: string;
+  placeholder?: string;
+}
+
+function TextoQueCrece({ valor, cambiar, etiqueta, placeholder }: PropsTextoQueCrece) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const cuadro = ref.current;
+    if (!cuadro) return;
+    const ajustar = () => {
+      cuadro.style.height = "auto";
+      cuadro.style.height = `${cuadro.scrollHeight + cuadro.offsetHeight - cuadro.clientHeight}px`;
+    };
+    ajustar();
+    // Al girar el teléfono cambia el ancho y con él los renglones (los cambios de alto no importan).
+    let ancho = cuadro.clientWidth;
+    const observador = new ResizeObserver(() => {
+      if (cuadro.clientWidth === ancho) return;
+      ancho = cuadro.clientWidth;
+      ajustar();
+    });
+    observador.observe(cuadro.parentElement ?? cuadro);
+    return () => observador.disconnect();
+  }, [valor]);
+  return (
+    <textarea
+      ref={ref}
+      className="texto-que-crece"
+      rows={1}
+      value={valor}
+      onChange={(ev) => cambiar(ev.target.value)}
+      aria-label={etiqueta}
+      placeholder={placeholder}
+    />
   );
 }

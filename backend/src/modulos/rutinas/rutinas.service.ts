@@ -23,7 +23,7 @@ const DURACION: Record<TipoBloque, { meses: number } | { semanas: number }> = {
   MODELO_RUTINA: { meses: 2 },
   MODELO_RUTINA_2: { meses: 2 },
   PLANILLA_6_SEMANAS: { semanas: 6 },
-  MODELO_RUTINA_3: { meses: 1 },
+  MODELO_RUTINA_3: { meses: 2 },
 };
 
 function fechaFin(tipo: TipoBloque, desde: string) {
@@ -123,9 +123,13 @@ async function generarPdf(tipo: TipoBloque, valoresGuardados: Valores) {
     }
   }
   if (cuentas) {
-    const pagina = pdf.getPage(0);
-    modeloRutina3.dibujarBarraProgreso(pagina, cuentas.progreso);
-    modeloRutina3.dibujarGrafico(pagina, await pdf.embedFont(StandardFonts.HelveticaBold), cuentas.volumenPorBloque);
+    // Una hoja por día. Una planilla vieja de un solo día tiene una sola hoja: se dibuja solo esa.
+    const fuente = await pdf.embedFont(StandardFonts.HelveticaBold);
+    cuentas.dias.slice(0, pdf.getPageCount()).forEach((dia, i) => {
+      const pagina = pdf.getPage(i);
+      modeloRutina3.dibujarBarraProgreso(pagina, dia.progreso);
+      modeloRutina3.dibujarGrafico(pagina, fuente, dia.volumenPorBloque);
+    });
   }
   return pdf.save();
 }

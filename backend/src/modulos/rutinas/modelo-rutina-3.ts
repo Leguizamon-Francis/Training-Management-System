@@ -1,9 +1,12 @@
 import { rgb, type PDFFont, type PDFPage } from "pdf-lib";
 
-// "Modelo Rutina 3": una sesión de gimnasio en una hoja A4 horizontal, hecha del Excel "rutina esqueleto".
-// Lo usan el generador de la planilla (scripts/generar-plantillas.ts) y el servidor al armar el PDF de cada rutina,
-// que completa las cuentas del Excel (volumen, totales, resumen por bloque, progreso) y dibuja el gráfico y la barra
-// de progreso. Los campos se llaman como la celda del Excel (B8, C8…); se agregaron nombre, edad y deporte arriba.
+// "Modelo Rutina 3": cinco días de gimnasio, cada uno en una hoja A4 horizontal, hechos del Excel "rutina esqueleto"
+// (que trae un solo día). Lo usan el generador de la planilla (scripts/generar-plantillas.ts) y el servidor al armar
+// el PDF de cada rutina, que completa las cuentas del Excel de cada día (volumen, totales, resumen por bloque,
+// progreso) y dibuja su gráfico y su barra de progreso. Los campos del Día 1 se llaman como la celda del Excel
+// (B8, C8…) y los de los otros días llevan delante el día (D2_B8, D2_C8…): así las rutinas guardadas cuando la
+// planilla tenía un solo día se siguen abriendo, con ese día como Día 1. Nombre, edad y deporte se agregaron arriba
+// y son el mismo campo en las cinco hojas.
 
 export const ANCHO_HOJA = 841.89;
 export const ALTO_HOJA = 595.28;
@@ -15,6 +18,10 @@ export const CELESTE = rgb(0xd9 / 255, 0xe3 / 255, 0xf7 / 255);
 export const RAYADO = rgb(0xf9 / 255, 0xf9 / 255, 0xff / 255);
 
 export const TITULO = "Prototipo de Rutina de Gimnasio";
+export const DIAS = 5;
+
+// Nombre del campo de una celda en un día (1 a DIAS).
+export const campoDelDia = (dia: number, celda: string) => (dia === 1 ? celda : `D${dia}_${celda}`);
 export const BLOQUES = ["Entrada en calor", "Bloque de potencia", "Bloque principal", "Accesorios"];
 // Filas de ejercicios del Excel (8 a 20) con el bloque que traen de entrada.
 export const EJERCICIOS = [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3].map((bloque, i) => ({ fila: 8 + i, bloque: BLOQUES[bloque] }));
@@ -131,7 +138,9 @@ function aNumero(texto: string | undefined) {
 
 export const formatear = (numero: number) => numero.toLocaleString("es-AR", { maximumFractionDigits: 2 });
 
-export function calcular(valores: Valores) {
+// Cuentas de un día.
+export function calcularDia(valores: Valores, dia: number) {
+  const celda = (nombre: string) => campoDelDia(dia, nombre);
   const campos: Valores = {};
   const porBloque = BLOQUES.map(() => ({ ejercicios: 0, series: 0, volumen: 0 }));
   let ejercicios = 0;
@@ -139,20 +148,20 @@ export function calcular(valores: Valores) {
   let volumen = 0;
   let completados = 0;
 
-  for (const { fila } of EJERCICIOS) {
-    const nombre = (valores[`C${fila}`] ?? "").trim();
-    const s = aNumero(valores[`D${fila}`]);
-    const r = aNumero(valores[`E${fila}`]);
-    const p = aNumero(valores[`F${fila}`]);
+  for (const { fila, bloque: bloqueDeEntrada } of EJERCICIOS) {
+    const nombre = (valores[celda(`C${fila}`)] ?? "").trim();
+    const s = aNumero(valores[celda(`D${fila}`)]);
+    const r = aNumero(valores[celda(`E${fila}`)]);
+    const p = aNumero(valores[celda(`F${fila}`)]);
     // Como en el Excel: el volumen sale solo si series, repeticiones y peso son números.
     const v = s !== null && r !== null && p !== null ? s * r * p : null;
-    campos[`G${fila}`] = v === null ? "" : formatear(v);
+    campos[celda(`G${fila}`)] = v === null ? "" : formatear(v);
     if (nombre) ejercicios++;
     series += s ?? 0;
     volumen += v ?? 0;
-    if (valores[`J${fila}`] === MARCADO) completados++;
+    if (valores[celda(`J${fila}`)] === MARCADO) completados++;
 
-    const bloque = BLOQUES.indexOf(valores[`B${fila}`] ?? "");
+    const bloque = BLOQUES.indexOf(valores[celda(`B${fila}`)] ?? bloqueDeEntrada); // sin valor guardado, el que trae la planilla
     if (bloque >= 0) {
       if (nombre) porBloque[bloque].ejercicios++;
       porBloque[bloque].series += s ?? 0;
@@ -161,17 +170,26 @@ export function calcular(valores: Valores) {
   }
 
   const progreso = ejercicios > 0 ? Math.min(1, completados / ejercicios) : 0;
-  campos.B5 = String(ejercicios);
-  campos.D5 = formatear(series);
-  campos.F5 = formatear(volumen);
-  campos.H5 = `${Math.round(progreso * 100)} %`;
+  campos[celda("B5")] = String(ejercicios);
+  campos[celda("D5")] = formatear(series);
+  campos[celda("F5")] = formatear(volumen);
+  campos[celda("H5")] = `${Math.round(progreso * 100)} %`;
   FILAS_RESUMEN.forEach(({ fila }, i) => {
-    campos[`C${fila}`] = String(porBloque[i].ejercicios);
-    campos[`D${fila}`] = formatear(porBloque[i].series);
-    campos[`E${fila}`] = formatear(porBloque[i].volumen);
+    campos[celda(`C${fila}`)] = String(porBloque[i].ejercicios);
+    campos[celda(`D${fila}`)] = formatear(porBloque[i].series);
+    campos[celda(`E${fila}`)] = formatear(porBloque[i].volumen);
   });
 
   return { campos, progreso, volumenPorBloque: porBloque.map((b) => b.volumen) };
+}
+
+// Cuentas de los cinco días: los campos de todos juntos y, por día, lo que se dibuja en su hoja.
+export function calcular(valores: Valores) {
+  const dias = Array.from({ length: DIAS }, (_, i) => calcularDia(valores, i + 1));
+  return {
+    campos: Object.assign({}, ...dias.map((d) => d.campos)) as Valores,
+    dias: dias.map(({ progreso, volumenPorBloque }) => ({ progreso, volumenPorBloque })),
+  };
 }
 
 // Nombres de los campos que completa el sistema (de solo lectura en la planilla).
@@ -229,3 +247,57 @@ export function dibujarGrafico(pagina: PDFPage, fuente: PDFFont, volumenPorBloqu
 }
 
 export const rectPdf = (r: Rect) => ({ x: r.x, y: r.y, width: r.ancho, height: r.alto });
+
+// ---------- Vista del celular para el alumno (rutina-alumno.service.ts) ----------
+// Qué campo guarda cada dato de cada día. El alumno puede cambiar todo lo de los días salvo lo que calcula el sistema.
+
+export interface EjercicioParaAlumno {
+  bloque: string;
+  ejercicio: string;
+  series: string;
+  repeticiones: string;
+  peso: string;
+  volumen: string; // calculado
+  descanso: string;
+  info: string;
+  completado: string;
+  intensidad: string;
+}
+
+export interface DiaParaAlumno {
+  titulo: string;
+  totales: { ejercicios: string; series: string; volumen: string; progreso: string }; // calculados
+  ejercicios: EjercicioParaAlumno[];
+}
+
+export function estructuraParaAlumno(): DiaParaAlumno[] {
+  return Array.from({ length: DIAS }, (_, i) => {
+    const dia = i + 1;
+    const celda = (nombre: string) => campoDelDia(dia, nombre);
+    return {
+      titulo: `Día ${dia}`,
+      totales: { ejercicios: celda("B5"), series: celda("D5"), volumen: celda("F5"), progreso: celda("H5") },
+      ejercicios: EJERCICIOS.map(({ fila }) => ({
+        bloque: celda(`B${fila}`),
+        ejercicio: celda(`C${fila}`),
+        series: celda(`D${fila}`),
+        repeticiones: celda(`E${fila}`),
+        peso: celda(`F${fila}`),
+        volumen: celda(`G${fila}`),
+        descanso: celda(`H${fila}`),
+        info: celda(`I${fila}`),
+        completado: celda(`J${fila}`),
+        intensidad: celda(`K${fila}`),
+      })),
+    };
+  });
+}
+
+// Campos que el alumno puede cambiar: los de los ejercicios, menos el volumen.
+export function camposEditablesParaAlumno(dias: DiaParaAlumno[]) {
+  const campos = new Set<string>();
+  for (const dia of dias) {
+    for (const { volumen: _calculado, ...editables } of dia.ejercicios) Object.values(editables).forEach((campo) => campos.add(campo));
+  }
+  return campos;
+}

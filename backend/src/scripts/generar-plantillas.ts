@@ -341,23 +341,31 @@ async function planilla6Semanas(carpeta: string) {
 }
 
 // ---------- Modelo Rutina 3 ----------
-// Una sesión, del Excel "rutina esqueleto". La geometría y las cuentas están en modulos/rutinas/modelo-rutina-3.ts:
-// el servidor completa los campos de solo lectura (volumen, totales, resumen, progreso) y dibuja el gráfico.
+// Cinco días, una hoja por día, cada una igual al Excel "rutina esqueleto" (que trae un solo día). La geometría, las
+// cuentas y los nombres de los campos de cada día están en modulos/rutinas/modelo-rutina-3.ts: el servidor completa
+// los campos de solo lectura (volumen, totales, resumen, progreso) y dibuja el gráfico de cada hoja.
 
 async function modeloRutina3(carpeta: string) {
   const nombre = "Modelo Rutina 3";
-  const g = M3.geometria();
   const pdf = await PDFDocument.create();
   pdf.setTitle(nombre);
-  const pagina = pdf.addPage([M3.ANCHO_HOJA, M3.ALTO_HOJA]);
   const negrita = await pdf.embedFont(StandardFonts.HelveticaBold);
+  for (let dia = 1; dia <= M3.DIAS; dia++) hojaModeloRutina3(pdf, negrita, dia);
+  // Las cuentas, la barra de progreso y el gráfico los agrega el servidor al armar cada PDF (también el borrador).
+  await guardar(pdf, nombre, carpeta);
+}
+
+function hojaModeloRutina3(pdf: PDFDocument, negrita: PDFFont, dia: number) {
+  const g = M3.geometria();
+  const pagina = pdf.addPage([M3.ANCHO_HOJA, M3.ALTO_HOJA]);
   const dibujar = (r: Recuadro) => dibujarRecuadro(pdf, pagina, negrita, r);
   const blanco = rgb(1, 1, 1);
   const formulario = pdf.getForm();
 
-  dibujar({ ...g.titulo, texto: M3.TITULO, color: M3.AZUL, colorTexto: blanco, tamanioTexto: 14 });
+  dibujar({ ...g.titulo, texto: `${M3.TITULO} - Día ${dia}`, color: M3.AZUL, colorTexto: blanco, tamanioTexto: 14 });
 
-  // Nombre, edad y deporte, como en los otros modelos.
+  // Nombre, edad y deporte, como en los otros modelos. Son los mismos campos en las cinco hojas: se crean en la
+  // primera y en las demás se muestran otra vez (lo escrito en una aparece en todas).
   let x = g.titulo.x;
   for (const { texto, anchoTexto, campo, ancho } of [
     { texto: "NOMBRE:", anchoTexto: 60, campo: "nombre", ancho: 330 },
@@ -365,13 +373,18 @@ async function modeloRutina3(carpeta: string) {
     { texto: "DEPORTE", anchoTexto: 60, campo: "deporte", ancho: g.titulo.ancho - 538 },
   ]) {
     dibujar({ ...g.datos, x, ancho: anchoTexto, texto, color: M3.CELESTE });
-    dibujar({ ...g.datos, x: x + anchoTexto, ancho, campo, izquierda: campo !== "edad" });
+    const recuadro = { ...g.datos, x: x + anchoTexto, ancho };
+    if (dia === 1) dibujar({ ...recuadro, campo, izquierda: campo !== "edad" });
+    else {
+      dibujar(recuadro);
+      formulario.getTextField(campo).addToPage(pagina, { x: recuadro.x + 1, y: recuadro.y + 1, width: ancho - 2, height: recuadro.alto - 2, borderWidth: 0, backgroundColor: blanco });
+    }
     x += anchoTexto + ancho;
   }
 
   for (const total of g.totales) {
     dibujar({ ...total.etiqueta, texto: total.titulo, color: M3.CELESTE });
-    dibujar({ ...total.valor, campo: total.campo, soloLectura: true, color: M3.RAYADO, tamanioCampo: 13 });
+    dibujar({ ...total.valor, campo: M3.campoDelDia(dia, total.campo), soloLectura: true, color: M3.RAYADO, tamanioCampo: 13 });
   }
   // Recuadro completo de "Progreso de sesión" (la barra la dibuja el servidor).
   const progreso = g.totales[3].valor;
@@ -384,7 +397,7 @@ async function modeloRutina3(carpeta: string) {
     const color = i % 2 === 0 ? M3.RAYADO : blanco;
     for (const c of g.columnas) {
       const celda = { x: c.x, y: fila.y, ancho: c.ancho, alto: M3.ALTO_FILA, color };
-      const nombreCampo = `${c.letra}${fila.fila}`;
+      const nombreCampo = M3.campoDelDia(dia, `${c.letra}${fila.fila}`);
       if (c.letra === "B") {
         // Bloque: lista para elegir, como la validación del Excel.
         dibujar(celda);
@@ -414,13 +427,9 @@ async function modeloRutina3(carpeta: string) {
     g.resumen.columnas.forEach((c, n) => {
       const celda = { x: c.x, y: fila.y, ancho: c.ancho, alto: fila.alto, color };
       if (n === 0) dibujar({ ...celda, texto: fila.bloque, izquierda: true, tamanioTexto: 7.5 });
-      else dibujar({ ...celda, campo: `${c.letra}${fila.fila}`, soloLectura: true });
+      else dibujar({ ...celda, campo: M3.campoDelDia(dia, `${c.letra}${fila.fila}`), soloLectura: true });
     });
   });
-
-  // Las cuentas, la barra de progreso y el gráfico los agrega el servidor al armar cada PDF (también el borrador).
-
-  await guardar(pdf, nombre, carpeta);
 }
 
 async function main() {

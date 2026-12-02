@@ -1,10 +1,12 @@
 import { ErrorApi, pedir } from "./cliente";
 
 // Rutina que el alumno completa desde el celular con un link, sin usuario (/r/:centro/:link).
+// Cada dato de la estructura es el NOMBRE del campo de la planilla; lo escrito está en `valores` y lo que calcula el
+// sistema (solo en "Modelo Rutina 3") en `calculados`.
 
 export type ClaveSemana = "series" | "reps" | "rpe" | "kgsSugeridos" | "kgs" | "anotaciones" | "correcciones";
 
-// Cada dato es el NOMBRE del campo de la planilla; lo escrito está en `valores`.
+// "Planilla 6 semanas"
 export interface EjercicioPlanilla {
   descanso: string;
   numero: string;
@@ -14,14 +16,38 @@ export interface EjercicioPlanilla {
   semanas: Record<ClaveSemana, string[]>[]; // dos campos (dos renglones) o uno, según la columna
 }
 
-export interface RutinaParaAlumno {
+// "Modelo Rutina 3"
+export interface EjercicioModelo3 {
+  bloque: string;
+  ejercicio: string;
+  series: string;
+  repeticiones: string;
+  peso: string;
+  volumen: string; // calculado
+  descanso: string;
+  info: string;
+  completado: string;
+  intensidad: string;
+}
+
+export interface DiaModelo3 {
+  titulo: string;
+  totales: { ejercicios: string; series: string; volumen: string; progreso: string }; // calculados
+  ejercicios: EjercicioModelo3[];
+}
+
+interface Comun {
   nombre: string | null;
   deporte: string | null;
   desde: string; // aaaa-mm-dd
   hasta: string;
-  dias: { titulo: string; ejercicios: EjercicioPlanilla[] }[];
   valores: Record<string, string>;
+  calculados: Record<string, string>;
 }
+
+export type RutinaParaAlumno =
+  | (Comun & { modelo: "PLANILLA_6_SEMANAS"; dias: { titulo: string; ejercicios: EjercicioPlanilla[] }[] })
+  | (Comun & { modelo: "MODELO_RUTINA_3"; dias: DiaModelo3[]; bloques: string[]; marcado: string });
 
 const ruta = (centro: string, link: string) => `/publico/rutinas/${encodeURIComponent(centro)}/${encodeURIComponent(link)}`;
 
@@ -29,6 +55,7 @@ export const rutinaAlumnoApi = {
   obtener: (centro: string, link: string) => pedir<RutinaParaAlumno>(ruta(centro, link)),
 
   // keepalive: el pedido termina aunque el alumno cierre la página o cambie de aplicación justo después de escribir.
+  // Devuelve las cuentas con lo recién guardado.
   guardar: async (centro: string, link: string, cambios: Record<string, string>) => {
     let respuesta: Response;
     try {
@@ -43,5 +70,6 @@ export const rutinaAlumnoApi = {
     }
     const cuerpo = await respuesta.json().catch(() => null);
     if (!respuesta.ok) throw new ErrorApi(cuerpo?.error ?? "No se pudo guardar", respuesta.status);
+    return (cuerpo?.calculados ?? {}) as Record<string, string>;
   },
 };

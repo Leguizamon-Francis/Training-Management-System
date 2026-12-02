@@ -9,7 +9,7 @@ export function linkRutinaWhatsApp({ nombre, telefono }: { nombre: string; telef
 export const MODELOS_RUTINA: ModeloRutina[] = ["MODELO_RUTINA", "MODELO_RUTINA_2", "PLANILLA_6_SEMANAS", "MODELO_RUTINA_3"];
 
 // Modelos que el alumno puede completar desde el celular con un link (tienen vista por día).
-export const MODELOS_PARA_ALUMNO: TipoBloque[] = ["PLANILLA_6_SEMANAS"];
+export const MODELOS_PARA_ALUMNO: TipoBloque[] = ["PLANILLA_6_SEMANAS", "MODELO_RUTINA_3"];
 
 // Dirección completa del link de una rutina para el alumno.
 export function urlRutinaAlumno(centroId: number, link: string) {

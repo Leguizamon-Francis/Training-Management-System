@@ -2612,6 +2612,7 @@ button.indicador:hover {
 }
 
 .ejercicio-alumno-titulo input,
+.ejercicio-alumno-titulo textarea,
 .series-alumno input {
   padding: 0.5rem;
   border: 2px solid var(--color-borde);
@@ -2624,6 +2625,7 @@ button.indicador:hover {
   min-width: 0;
 }
 
+.ejercicio-alumno-titulo textarea,
 .ejercicio-alumno-titulo input:not(.ejercicio-alumno-numero) {
   font-size: 1.1rem;
   font-weight: 700;
@@ -2657,6 +2659,108 @@ button.indicador:hover {
 .series-alumno input {
   text-align: center;
   padding: 0.5rem 0.2rem;
+}
+
+/* "Modelo Rutina 3": totales del día, casilla Completado y tres datos por renglón. */
+.totales-alumno {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.total-alumno {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.6rem 0.75rem;
+}
+
+.total-alumno span {
+  font-size: 0.85rem;
+  color: var(--color-texto-suave);
+}
+
+.total-alumno strong {
+  font-size: clamp(1.05rem, 5vw, 1.3rem);
+  overflow-wrap: anywhere; /* números muy largos bajan de renglón en vez de salirse */
+}
+
+.barra-progreso-alumno {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--color-borde);
+  overflow: hidden;
+}
+
+.barra-progreso-alumno > div {
+  height: 100%;
+  background: var(--color-primario);
+  transition: width 0.3s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .barra-progreso-alumno > div {
+    transition: none;
+  }
+}
+
+.ejercicio-hecho {
+  border-color: var(--color-ok);
+}
+
+.completado-alumno {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.completado-alumno input {
+  width: 1.4rem;
+  height: 1.4rem;
+  accent-color: var(--color-primario);
+}
+
+.ejercicio-alumno select {
+  font-size: max(1rem, 16px);
+}
+
+.ejercicio-alumno-tres {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.ejercicio-alumno-tres input,
+.ejercicio-alumno-dos input {
+  min-width: 0;
+  width: 100%;
+}
+
+.ejercicio-alumno-tres .campo,
+.ejercicio-alumno-dos .campo {
+  min-width: 0;
+}
+
+.volumen-alumno {
+  margin: -0.25rem 0 0.75rem;
+  color: var(--color-texto-suave);
+  overflow-wrap: anywhere;
+}
+
+.volumen-alumno output {
+  color: var(--color-texto);
+  font-weight: 700;
+}
+
+/* Crece con el texto (lo ajusta TextoQueCrece): sin barra ni manija para estirarlo. */
+.ejercicio-alumno .texto-que-crece {
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .boton-ancho {
