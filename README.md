@@ -15,10 +15,11 @@ Solo project: requirements gathering with the client, database design, backend, 
 
 - **Clients:** full profile (personal details, sports profile, health history), accent-insensitive search, deactivation and reactivation, a field-by-field change history, and permanent deletion confirmed with the password.
 - **Training notes:** technique corrections, exercise changes, discomfort, etc., filterable by type.
-- **Assessments:** configurable catalog of tests (CMJ, IMTP, mobility), results per side (left/right), progress charts and a reminder for the next reassessment based on each client's profile.
+- **Assessments:** configurable catalog of tests (CMJ, IMTP, mobility), results per side (left/right), progress charts, a reminder for the next reassessment based on each client's profile and a downloadable PDF report with each test's latest value, its change and a chart.
 - **Attendance:** one-tap check-in, monthly report, clients who stopped coming and the most frequent client of the month and year.
-- **Workout plans:** filled in directly on the page over fillable PDF templates, starting from a blank model or a previous plan, then downloaded or sent over WhatsApp.
-- **Payments:** memberships with a monthly price, fees that chain month to month (several months can be paid at once, with the total split to the cent), automatic debt calculation, debt cancellation, audited corrections and income reports by period.
+- **Workout plans:** filled in directly on the page over fillable PDF templates, starting from a blank model or from a previous plan (which can be saved straight into another client's file), then downloaded or sent over WhatsApp. Each gym has its own set of templates, from one-day sheets to multi-week, multi-day programs, and some templates compute totals, training volume and progress, with a chart drawn on the PDF.
+- **Shared workout link:** the trainer can share a plan with the client through a private link. The client opens it on their phone without an account, picks the day and week, and logs reps, weights and completed exercises, which are saved automatically and show up in the trainer's PDF.
+- **Payments:** custom memberships (add, rename, delete when unused) with a monthly price, fees that chain month to month (several months can be paid at once, with the total split to the cent), automatic debt calculation, debt cancellation, audited corrections and income reports by period.
 - **Dashboard:** active clients, upcoming fees, upcoming assessments, workout plans due for renewal and the week's birthdays, each opening the list of clients behind the number (never amounts).
 - **Mobile first:** tables turn into cards, a side menu within thumb reach and confirmation dialogs designed for touch.
 
@@ -42,6 +43,9 @@ I chose this over a shared schema with a `gymId` column (a single missed filter 
 - **Password reset without leaking accounts:** the same answer whether the email exists or not, a single-use link that expires in 30 minutes, an address taken from configuration (not from the request, so it cannot be spoofed) and every session closed after the reset.
 - **Change history in one transaction:** editing a profile saves the data and one history row per modified field, or nothing at all.
 - **Workout plans without storing PDFs:** only the field values are saved (as JSON); the PDF is rebuilt on the gym's template when it is opened.
+- **Calculations on the server:** templates with totals (volume = sets × reps × weight, progress = completed exercises) are computed when the PDF is built and returned to the client's link after each save, so the numbers are the same everywhere and cannot be edited by hand.
+- **A public link without accounts:** the shared plan link carries a random token, works only for active gyms (never the demo), expires 30 days after the plan ends, is rate-limited by IP and only accepts changes to the fields the client is allowed to edit. The client's edits are timestamped per field, so when the trainer saves a version opened earlier, newer changes made by the client are kept instead of being overwritten.
+- **Retries for transient failures:** backup uploads to Backblaze retry with backoff on timeouts, rate limits and 5xx errors, requesting a new upload URL each time.
 - **Validation on both ends:** every endpoint validates its input with Zod and returns field-level errors that the forms show next to each field.
 - **Production hardening:** strict Content Security Policy, security headers, `Secure` cookies and encrypted backups.
 
@@ -99,8 +103,9 @@ To try it with fictional clients, or to run the tests, see [docs/base-de-prueba.
 | `npm run dev` | API in development mode (restarts on save) |
 | `npm test` | Automated tests; the isolation tests need `.env.prueba` |
 | `npm run db:deploy` | Create the control database if missing and migrate it and every gym |
-| `npm run centros -- <command>` | Manage gyms: `listar`, `crear`, `copiar`, `desactivar`, `activar`, `exportar`, `eliminar` |
+| `npm run centros -- <command>` | Manage gyms: `listar`, `crear`, `adoptar`, `copiar`, `plantillas`, `desactivar`, `activar`, `exportar`, `eliminar` |
 | `npm run crear-admin` | Create a gym's user or reset its password |
+| `npm run plantillas` | Generate the fillable PDF workout templates |
 | `npm run respaldo` | Encrypted backup of every database (`pg_dump`, keeps the last 30 per database) |
 | `npm run respaldo:probar` | Restore the latest backup into a temporary database, check it and delete it |
 | `npm run build` / `npm start` | Build and run the production version |
