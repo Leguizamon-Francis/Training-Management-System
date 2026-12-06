@@ -3,10 +3,13 @@ import { rgb, type PDFFont, type PDFPage } from "pdf-lib";
 // "Modelo Rutina 3": cinco días de gimnasio, cada uno en una hoja A4 horizontal, hechos del Excel "rutina esqueleto"
 // (que trae un solo día). Lo usan el generador de la planilla (scripts/generar-plantillas.ts) y el servidor al armar
 // el PDF de cada rutina, que completa las cuentas del Excel de cada día (volumen, totales, resumen por bloque,
-// progreso) y dibuja su gráfico y su barra de progreso. Los campos del Día 1 se llaman como la celda del Excel
-// (B8, C8…) y los de los otros días llevan delante el día (D2_B8, D2_C8…): así las rutinas guardadas cuando la
-// planilla tenía un solo día se siguen abriendo, con ese día como Día 1. Nombre, edad y deporte se agregaron arriba
-// y son el mismo campo en las cinco hojas.
+// progreso) y dibuja su gráfico y su barra de progreso.
+// Cada ejercicio tiene bloque, nombre, series/repeticiones/peso de 4 semanas, volumen, descanso, info, completado e
+// intensidad. Como en el Excel, el volumen y los totales se calculan con la semana 4.
+// Los campos del Día 1 se llaman como la celda del Excel (B8 bloque, C8-E8 semana 1, F8-H8 semana 2, I8-K8 semana 3,
+// L8-N8 semana 4, O8 volumen, P8 descanso, Q8 info, R8 completado, S8 intensidad); el nombre del ejercicio, que en el
+// Excel no tiene columna propia, es EJ8. Los de los otros días llevan delante el día (D2_B8, D2_EJ8…). Nombre, edad y
+// deporte se agregaron arriba y son el mismo campo en las cinco hojas.
 
 export const ANCHO_HOJA = 841.89;
 export const ALTO_HOJA = 595.28;
@@ -19,33 +22,50 @@ export const RAYADO = rgb(0xf9 / 255, 0xf9 / 255, 0xff / 255);
 
 export const TITULO = "Prototipo de Rutina de Gimnasio";
 export const DIAS = 5;
+export const SEMANAS = 4;
+// Columnas del Excel con series, repeticiones y peso de cada semana. Las cuentas usan la última.
+export const LETRAS_SEMANAS = [
+  ["C", "D", "E"],
+  ["F", "G", "H"],
+  ["I", "J", "K"],
+  ["L", "M", "N"],
+] as const;
+const [SERIES, REPETICIONES, PESO] = LETRAS_SEMANAS[SEMANAS - 1];
 
 // Nombre del campo de una celda en un día (1 a DIAS).
 export const campoDelDia = (dia: number, celda: string) => (dia === 1 ? celda : `D${dia}_${celda}`);
 export const BLOQUES = ["Entrada en calor", "Bloque de potencia", "Bloque principal", "Accesorios"];
-// Filas de ejercicios del Excel (8 a 20) con el bloque que traen de entrada.
-export const EJERCICIOS = [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3].map((bloque, i) => ({ fila: 8 + i, bloque: BLOQUES[bloque] }));
-export const FILAS_RESUMEN = BLOQUES.map((bloque, i) => ({ fila: 23 + i, bloque }));
+// Filas de ejercicios del Excel (8 a 22) con el bloque que traen de entrada.
+export const EJERCICIOS = [0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3].map((bloque, i) => ({ fila: 8 + i, bloque: BLOQUES[bloque] }));
+export const FILAS_RESUMEN = BLOQUES.map((bloque, i) => ({ fila: 25 + i, bloque }));
 
-// Columnas de la tabla de ejercicios (letra del Excel, título y ancho relativo).
-export const COLUMNAS = [
-  { letra: "B", titulo: "Bloque", ancho: 22 },
-  { letra: "C", titulo: "Ejercicio", ancho: 38 },
-  { letra: "D", titulo: "Series", ancho: 9 },
-  { letra: "E", titulo: "Repeticiones", ancho: 12 },
-  { letra: "F", titulo: "Peso (kg)", ancho: 10 },
-  { letra: "G", titulo: "Volumen (kg)", ancho: 12 },
-  { letra: "H", titulo: "Descanso", ancho: 11 },
-  { letra: "I", titulo: "Info ejercicio", ancho: 34 },
-  { letra: "J", titulo: "Completado", ancho: 11 },
-  { letra: "K", titulo: "Intensidad", ancho: 13 },
-] as const;
+// Columnas de la tabla de ejercicios (letra del Excel, título, ancho relativo y, en las de cada semana, cuál es).
+interface Columna {
+  letra: string;
+  titulo: string;
+  ancho: number;
+  semana?: number; // desde 0
+}
+export const COLUMNAS: Columna[] = [
+  { letra: "B", titulo: "Bloque", ancho: 23 },
+  { letra: "EJ", titulo: "Ejercicio", ancho: 30 },
+  ...LETRAS_SEMANAS.flatMap(([series, repeticiones, peso], semana) => [
+    { letra: series, titulo: "Series", ancho: 7, semana },
+    { letra: repeticiones, titulo: "Reps", ancho: 7, semana },
+    { letra: peso, titulo: "Peso (kg)", ancho: 8, semana },
+  ]),
+  { letra: "O", titulo: `Volumen sem. ${SEMANAS} (kg)`, ancho: 11 },
+  { letra: "P", titulo: "Descanso", ancho: 10 },
+  { letra: "Q", titulo: "Info ejercicio", ancho: 25 },
+  { letra: "R", titulo: "Completado", ancho: 12 },
+  { letra: "S", titulo: "Intensidad", ancho: 11 },
+];
 
 export const TOTALES = [
   { campo: "B5", titulo: "Ejercicios totales" },
-  { campo: "D5", titulo: "Series totales" },
-  { campo: "F5", titulo: "Volumen total (kg)" },
-  { campo: "H5", titulo: "Progreso de sesión" },
+  { campo: "L5", titulo: `Series totales (semana ${SEMANAS})` },
+  { campo: "N5", titulo: `Volumen total (kg, semana ${SEMANAS})` },
+  { campo: "P5", titulo: "Progreso de sesión" },
 ];
 
 export interface Rect {
@@ -59,8 +79,9 @@ const ALTO_TITULO = 28;
 const ALTO_DATOS = 18;
 const ALTO_ETIQUETA_TOTAL = 14;
 const ALTO_VALOR_TOTAL = 24;
-const ALTO_ENCABEZADO = 18;
-export const ALTO_FILA = 19;
+const ALTO_GRUPO = 13; // "Semana 1"… arriba de series, repeticiones y peso
+const ALTO_ENCABEZADO = 20;
+export const ALTO_FILA = 18;
 const ALTO_FILA_RESUMEN = 17;
 const SEPARACION = 7;
 const SEPARACION_TOTALES = 8;
@@ -104,6 +125,7 @@ export function geometria() {
     x += ancho;
     return columna;
   });
+  const grupo = { y: bajar(ALTO_GRUPO), alto: ALTO_GRUPO };
   const encabezado = { y: bajar(ALTO_ENCABEZADO), alto: ALTO_ENCABEZADO };
   const filas = EJERCICIOS.map((ejercicio) => ({ ...ejercicio, y: bajar(ALTO_FILA) }));
   bajar(SEPARACION + 3);
@@ -112,14 +134,19 @@ export function geometria() {
   const xResumen = anchosResumen.map((_, i) => MARGEN + anchosResumen.slice(0, i).reduce((s, a) => s + a, 0));
   const topeResumen = arriba;
   const resumen = {
-    columnas: ["Resumen por bloque", "Ejercicios", "Series", "Volumen (kg)"].map((titulo, i) => ({ titulo, x: xResumen[i], ancho: anchosResumen[i], letra: "BCDE"[i] })),
+    columnas: ["Resumen por bloque", "Ejercicios", `Series (sem. ${SEMANAS})`, `Volumen sem. ${SEMANAS} (kg)`].map((titulo, i) => ({
+      titulo,
+      x: xResumen[i],
+      ancho: anchosResumen[i],
+      letra: "BKLM"[i],
+    })),
     encabezado: { y: bajar(ALTO_FILA_RESUMEN), alto: ALTO_FILA_RESUMEN },
     filas: FILAS_RESUMEN.map((fila) => ({ ...fila, y: bajar(ALTO_FILA_RESUMEN), alto: ALTO_FILA_RESUMEN })),
   };
   const xGrafico = MARGEN + ANCHO_RESUMEN + 24;
   const grafico: Rect = { x: xGrafico, y: MARGEN, ancho: ANCHO_HOJA - MARGEN - xGrafico, alto: topeResumen - MARGEN };
 
-  return { titulo, datos, totales, barra, columnas, encabezado, filas, resumen, grafico };
+  return { titulo, datos, totales, barra, columnas, grupo, encabezado, filas, resumen, grafico };
 }
 
 // ---------- Cuentas (las mismas del Excel) ----------
@@ -149,17 +176,17 @@ export function calcularDia(valores: Valores, dia: number) {
   let completados = 0;
 
   for (const { fila, bloque: bloqueDeEntrada } of EJERCICIOS) {
-    const nombre = (valores[celda(`C${fila}`)] ?? "").trim();
-    const s = aNumero(valores[celda(`D${fila}`)]);
-    const r = aNumero(valores[celda(`E${fila}`)]);
-    const p = aNumero(valores[celda(`F${fila}`)]);
-    // Como en el Excel: el volumen sale solo si series, repeticiones y peso son números.
+    const nombre = (valores[celda(`EJ${fila}`)] ?? "").trim();
+    const s = aNumero(valores[celda(`${SERIES}${fila}`)]);
+    const r = aNumero(valores[celda(`${REPETICIONES}${fila}`)]);
+    const p = aNumero(valores[celda(`${PESO}${fila}`)]);
+    // Como en el Excel: el volumen sale de la última semana, solo si series, repeticiones y peso son números.
     const v = s !== null && r !== null && p !== null ? s * r * p : null;
-    campos[celda(`G${fila}`)] = v === null ? "" : formatear(v);
+    campos[celda(`O${fila}`)] = v === null ? "" : formatear(v);
     if (nombre) ejercicios++;
     series += s ?? 0;
     volumen += v ?? 0;
-    if (valores[celda(`J${fila}`)] === MARCADO) completados++;
+    if (valores[celda(`R${fila}`)] === MARCADO) completados++;
 
     const bloque = BLOQUES.indexOf(valores[celda(`B${fila}`)] ?? bloqueDeEntrada); // sin valor guardado, el que trae la planilla
     if (bloque >= 0) {
@@ -171,13 +198,13 @@ export function calcularDia(valores: Valores, dia: number) {
 
   const progreso = ejercicios > 0 ? Math.min(1, completados / ejercicios) : 0;
   campos[celda("B5")] = String(ejercicios);
-  campos[celda("D5")] = formatear(series);
-  campos[celda("F5")] = formatear(volumen);
-  campos[celda("H5")] = `${Math.round(progreso * 100)} %`;
+  campos[celda("L5")] = formatear(series);
+  campos[celda("N5")] = formatear(volumen);
+  campos[celda("P5")] = `${Math.round(progreso * 100)} %`;
   FILAS_RESUMEN.forEach(({ fila }, i) => {
-    campos[celda(`C${fila}`)] = String(porBloque[i].ejercicios);
-    campos[celda(`D${fila}`)] = formatear(porBloque[i].series);
-    campos[celda(`E${fila}`)] = formatear(porBloque[i].volumen);
+    campos[celda(`K${fila}`)] = String(porBloque[i].ejercicios);
+    campos[celda(`L${fila}`)] = formatear(porBloque[i].series);
+    campos[celda(`M${fila}`)] = formatear(porBloque[i].volumen);
   });
 
   return { campos, progreso, volumenPorBloque: porBloque.map((b) => b.volumen) };
@@ -226,7 +253,7 @@ export function dibujarBarraProgreso(pagina: PDFPage, progreso: number) {
 export function dibujarGrafico(pagina: PDFPage, fuente: PDFFont, volumenPorBloque: number[]) {
   const { grafico: g } = geometria();
   pagina.drawRectangle({ ...rectPdf(g), borderColor: GRIS_CLARO, borderWidth: 1 });
-  centrado(pagina, fuente, "Distribución de volumen por bloque (kg)", g.x, g.ancho, g.y + g.alto - 16, 9);
+  centrado(pagina, fuente, `Distribución de volumen por bloque (kg, semana ${SEMANAS})`, g.x, g.ancho, g.y + g.alto - 16, 9);
 
   const zona = { x: g.x + 16, y: g.y + 30, ancho: g.ancho - 32, alto: g.alto - 62 };
   pagina.drawLine({ start: { x: zona.x, y: zona.y }, end: { x: zona.x + zona.ancho, y: zona.y }, thickness: 1, color: GRIS });
@@ -251,13 +278,17 @@ export const rectPdf = (r: Rect) => ({ x: r.x, y: r.y, width: r.ancho, height: r
 // ---------- Vista del celular para el alumno (rutina-alumno.service.ts) ----------
 // Qué campo guarda cada dato de cada día. El alumno puede cambiar todo lo de los días salvo lo que calcula el sistema.
 
-export interface EjercicioParaAlumno {
-  bloque: string;
-  ejercicio: string;
+export interface SemanaParaAlumno {
   series: string;
   repeticiones: string;
   peso: string;
-  volumen: string; // calculado
+}
+
+export interface EjercicioParaAlumno {
+  bloque: string;
+  ejercicio: string;
+  semanas: SemanaParaAlumno[];
+  volumen: string; // calculado (con la última semana)
   descanso: string;
   info: string;
   completado: string;
@@ -276,18 +307,20 @@ export function estructuraParaAlumno(): DiaParaAlumno[] {
     const celda = (nombre: string) => campoDelDia(dia, nombre);
     return {
       titulo: `Día ${dia}`,
-      totales: { ejercicios: celda("B5"), series: celda("D5"), volumen: celda("F5"), progreso: celda("H5") },
+      totales: { ejercicios: celda("B5"), series: celda("L5"), volumen: celda("N5"), progreso: celda("P5") },
       ejercicios: EJERCICIOS.map(({ fila }) => ({
         bloque: celda(`B${fila}`),
-        ejercicio: celda(`C${fila}`),
-        series: celda(`D${fila}`),
-        repeticiones: celda(`E${fila}`),
-        peso: celda(`F${fila}`),
-        volumen: celda(`G${fila}`),
-        descanso: celda(`H${fila}`),
-        info: celda(`I${fila}`),
-        completado: celda(`J${fila}`),
-        intensidad: celda(`K${fila}`),
+        ejercicio: celda(`EJ${fila}`),
+        semanas: LETRAS_SEMANAS.map(([series, repeticiones, peso]) => ({
+          series: celda(`${series}${fila}`),
+          repeticiones: celda(`${repeticiones}${fila}`),
+          peso: celda(`${peso}${fila}`),
+        })),
+        volumen: celda(`O${fila}`),
+        descanso: celda(`P${fila}`),
+        info: celda(`Q${fila}`),
+        completado: celda(`R${fila}`),
+        intensidad: celda(`S${fila}`),
       })),
     };
   });
@@ -297,7 +330,9 @@ export function estructuraParaAlumno(): DiaParaAlumno[] {
 export function camposEditablesParaAlumno(dias: DiaParaAlumno[]) {
   const campos = new Set<string>();
   for (const dia of dias) {
-    for (const { volumen: _calculado, ...editables } of dia.ejercicios) Object.values(editables).forEach((campo) => campos.add(campo));
+    for (const { volumen: _calculado, semanas, ...otros } of dia.ejercicios) {
+      for (const campo of [...Object.values(otros), ...semanas.flatMap((semana) => Object.values(semana))]) campos.add(campo);
+    }
   }
   return campos;
 }

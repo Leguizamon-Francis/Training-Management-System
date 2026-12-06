@@ -7,9 +7,9 @@ import { Logo } from "../componentes/Iconos";
 import { useCarga } from "../hooks/useCarga";
 import { formatearFecha } from "../utils/formato";
 
-// Pantalla del alumno (sin usuario, con el link que le pasó el profesor): elige el día (y en la "Planilla 6 semanas",
-// la semana), ve todos los ejercicios de ese día y puede cambiar cualquier casillero. Lo que escribe se guarda solo,
-// a los pocos segundos. En "Modelo Rutina 3" las cuentas (volumen, totales, progreso) las hace el servidor y vuelven
+// Pantalla del alumno (sin usuario, con el link que le pasó el profesor): elige el día y la semana, ve todos los
+// ejercicios de ese día y puede cambiar cualquier casillero. Lo que escribe se guarda solo, a los pocos segundos.
+// En "Modelo Rutina 3" las cuentas (volumen, totales, progreso, con la última semana) las hace el servidor y vuelven
 // con cada guardado.
 
 const ESPERA_GUARDADO_MS = 1000;
@@ -163,6 +163,18 @@ function ChipsDia({ titulos, conEjercicios, dia, elegir }: PropsChipsDia) {
   );
 }
 
+function ChipsSemana({ cantidad, semana, elegir }: { cantidad: number; semana: number | null; elegir: (semana: number) => void }) {
+  return (
+    <div className="selector-chips" role="group" aria-label="Semana">
+      {Array.from({ length: cantidad }, (_, s) => (
+        <button key={s} type="button" className={semana === s ? "chip chip-activo" : "chip"} aria-pressed={semana === s} onClick={() => elegir(s)}>
+          Semana {s + 1}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function BotonVacios({ cantidad, abierto, cambiar }: { cantidad: number; abierto: boolean; cambiar: () => void }) {
   if (cantidad === 0) return null;
   return (
@@ -202,21 +214,7 @@ function VistaPlanilla6Semanas({ dias, v, cambiar, indicador }: PropsVista & { d
           dia={dia}
           elegir={setDia}
         />
-        {dia !== null && (
-          <div className="selector-chips" role="group" aria-label="Semana">
-            {Array.from({ length: cantidadSemanas }, (_, s) => (
-              <button
-                key={s}
-                type="button"
-                className={semana === s ? "chip chip-activo" : "chip"}
-                aria-pressed={semana === s}
-                onClick={() => setSemana(s)}
-              >
-                Semana {s + 1}
-              </button>
-            ))}
-          </div>
-        )}
+        {dia !== null && <ChipsSemana cantidad={cantidadSemanas} semana={semana} elegir={setSemana} />}
         {indicador}
       </div>
 
@@ -329,7 +327,7 @@ function Ejercicio({ ejercicio: e, semana, v, cambiar }: PropsEjercicio) {
   );
 }
 
-// ---------- "Modelo Rutina 3": cinco días, con totales y progreso ----------
+// ---------- "Modelo Rutina 3": cinco días de 4 semanas, con totales y progreso ----------
 
 interface PropsModelo3 extends PropsVista {
   dias: DiaModelo3[];
@@ -340,11 +338,13 @@ interface PropsModelo3 extends PropsVista {
 
 function VistaModelo3({ dias, bloques, marcado, v, calculado, cambiar, indicador }: PropsModelo3) {
   const [dia, setDia] = useState<number | null>(null);
+  const [semana, setSemana] = useState<number | null>(null);
   const [verVacios, setVerVacios] = useState(false);
 
+  const cantidadSemanas = dias[0]?.ejercicios[0]?.semanas.length ?? 0;
   // El bloque no cuenta: todas las filas traen uno de entrada.
   const tieneAlgo = (e: EjercicioModelo3) =>
-    [e.ejercicio, e.series, e.repeticiones, e.peso, e.descanso, e.info, e.completado, e.intensidad].some((campo) => v(campo).trim());
+    [e.ejercicio, e.descanso, e.info, e.completado, e.intensidad, ...Object.values(e.semanas[semana ?? 0])].some((campo) => v(campo).trim());
   const actual = dia !== null ? dias[dia] : null;
   const ejercicios = actual?.ejercicios ?? [];
   const llenos = ejercicios.filter(tieneAlgo);
@@ -359,17 +359,30 @@ function VistaModelo3({ dias, bloques, marcado, v, calculado, cambiar, indicador
           dia={dia}
           elegir={setDia}
         />
+        {actual && <ChipsSemana cantidad={cantidadSemanas} semana={semana} elegir={setSemana} />}
         {indicador}
       </div>
 
       {!actual ? (
         <p className="texto-suave">Elegí el día.</p>
+      ) : semana === null ? (
+        <p className="texto-suave">Elegí la semana.</p>
       ) : (
         <>
-          <TotalesDia dia={actual} calculado={calculado} />
-          {llenos.length === 0 && <p className="texto-suave">Este día todavía no tiene ejercicios.</p>}
+          <TotalesDia dia={actual} ultimaSemana={cantidadSemanas} calculado={calculado} />
+          {llenos.length === 0 && <p className="texto-suave">Este día todavía no tiene ejercicios en esta semana.</p>}
           {(verVacios ? ejercicios : llenos).map((e) => (
-            <EjercicioDia key={e.ejercicio} ejercicio={e} bloques={bloques} marcado={marcado} v={v} calculado={calculado} cambiar={cambiar} />
+            <EjercicioDia
+              key={e.ejercicio}
+              ejercicio={e}
+              semana={semana}
+              ultimaSemana={cantidadSemanas}
+              bloques={bloques}
+              marcado={marcado}
+              v={v}
+              calculado={calculado}
+              cambiar={cambiar}
+            />
           ))}
           <BotonVacios cantidad={vacios.length} abierto={verVacios} cambiar={() => setVerVacios(!verVacios)} />
         </>
@@ -378,12 +391,13 @@ function VistaModelo3({ dias, bloques, marcado, v, calculado, cambiar, indicador
   );
 }
 
-function TotalesDia({ dia, calculado }: { dia: DiaModelo3; calculado: (campo: string) => string }) {
+// Series y volumen salen de la última semana, como en la planilla.
+function TotalesDia({ dia, ultimaSemana, calculado }: { dia: DiaModelo3; ultimaSemana: number; calculado: (campo: string) => string }) {
   const progreso = Math.min(100, Number.parseInt(calculado(dia.totales.progreso), 10) || 0);
   const totales = [
     { titulo: "Ejercicios", valor: calculado(dia.totales.ejercicios) },
-    { titulo: "Series", valor: calculado(dia.totales.series) },
-    { titulo: "Volumen (kg)", valor: calculado(dia.totales.volumen) },
+    { titulo: `Series (sem. ${ultimaSemana})`, valor: calculado(dia.totales.series) },
+    { titulo: `Volumen sem. ${ultimaSemana} (kg)`, valor: calculado(dia.totales.volumen) },
   ];
   return (
     <section className="totales-alumno" aria-label="Totales del día">
@@ -406,6 +420,8 @@ function TotalesDia({ dia, calculado }: { dia: DiaModelo3; calculado: (campo: st
 
 interface PropsEjercicioDia {
   ejercicio: EjercicioModelo3;
+  semana: number;
+  ultimaSemana: number;
   bloques: string[];
   marcado: string;
   v: (campo: string) => string;
@@ -413,7 +429,8 @@ interface PropsEjercicioDia {
   cambiar: (campo: string, valor: string) => void;
 }
 
-function EjercicioDia({ ejercicio: e, bloques, marcado, v, calculado, cambiar }: PropsEjercicioDia) {
+function EjercicioDia({ ejercicio: e, semana, ultimaSemana, bloques, marcado, v, calculado, cambiar }: PropsEjercicioDia) {
+  const campos = e.semanas[semana];
   const texto = (campo: string, etiqueta: string, varias = false) => (
     <label className="campo">
       {etiqueta}
@@ -446,12 +463,12 @@ function EjercicioDia({ ejercicio: e, bloques, marcado, v, calculado, cambiar }:
         </select>
       </label>
       <div className="ejercicio-alumno-tres">
-        {texto(e.series, "Series")}
-        {texto(e.repeticiones, "Reps")}
-        {texto(e.peso, "Peso (kg)")}
+        {texto(campos.series, "Series")}
+        {texto(campos.repeticiones, "Reps")}
+        {texto(campos.peso, "Peso (kg)")}
       </div>
       <p className="volumen-alumno">
-        Volumen: <output>{calculado(e.volumen) ? `${calculado(e.volumen)} kg` : "-"}</output>
+        Volumen (semana {ultimaSemana}): <output>{calculado(e.volumen) ? `${calculado(e.volumen)} kg` : "-"}</output>
       </p>
       <div className="ejercicio-alumno-dos">
         {texto(e.descanso, "Descanso", true)}

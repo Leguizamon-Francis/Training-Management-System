@@ -17,12 +17,16 @@ export interface EjercicioPlanilla {
 }
 
 // "Modelo Rutina 3"
-export interface EjercicioModelo3 {
-  bloque: string;
-  ejercicio: string;
+export interface SemanaModelo3 {
   series: string;
   repeticiones: string;
   peso: string;
+}
+
+export interface EjercicioModelo3 {
+  bloque: string;
+  ejercicio: string;
+  semanas: SemanaModelo3[]; // 4; las cuentas usan la última
   volumen: string; // calculado
   descanso: string;
   info: string;

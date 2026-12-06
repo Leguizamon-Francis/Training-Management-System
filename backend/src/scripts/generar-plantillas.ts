@@ -341,7 +341,8 @@ async function planilla6Semanas(carpeta: string) {
 }
 
 // ---------- Modelo Rutina 3 ----------
-// Cinco días, una hoja por día, cada una igual al Excel "rutina esqueleto" (que trae un solo día). La geometría, las
+// Cinco días, una hoja por día, cada una igual al Excel "rutina esqueleto" (que trae un solo día, con series,
+// repeticiones y peso de 4 semanas por ejercicio). La geometría, las
 // cuentas y los nombres de los campos de cada día están en modulos/rutinas/modelo-rutina-3.ts: el servidor completa
 // los campos de solo lectura (volumen, totales, resumen, progreso) y dibuja el gráfico de cada hoja.
 
@@ -390,8 +391,20 @@ function hojaModeloRutina3(pdf: PDFDocument, negrita: PDFFont, dia: number) {
   const progreso = g.totales[3].valor;
   pagina.drawRectangle({ x: progreso.x + progreso.ancho, y: progreso.y, width: progreso.ancho, height: progreso.alto, color: M3.RAYADO, borderColor: rgb(0, 0, 0), borderWidth: 1 });
 
+  // Encabezado en dos renglones: "Semana N" arriba de series, repeticiones y peso; las demás columnas ocupan los dos.
+  const encabezado = { color: M3.AZUL, colorTexto: blanco, tamanioTexto: 7 };
   for (const c of g.columnas) {
-    dibujar({ ...g.encabezado, x: c.x, ancho: c.ancho, texto: c.titulo, color: M3.AZUL, colorTexto: blanco, tamanioTexto: 7.5 });
+    if (c.semana === undefined) {
+      dibujar({ ...encabezado, x: c.x, ancho: c.ancho, y: g.encabezado.y, alto: g.encabezado.alto + g.grupo.alto, texto: c.titulo });
+    } else {
+      dibujar({ ...encabezado, ...g.encabezado, x: c.x, ancho: c.ancho, texto: c.titulo });
+    }
+  }
+  for (let semana = 0; semana < M3.SEMANAS; semana++) {
+    const columnas = g.columnas.filter((c) => c.semana === semana);
+    const x = columnas[0].x;
+    const ancho = columnas.reduce((suma, c) => suma + c.ancho, 0);
+    dibujar({ ...encabezado, ...g.grupo, x, ancho, texto: `Semana ${semana + 1}` });
   }
   g.filas.forEach((fila, i) => {
     const color = i % 2 === 0 ? M3.RAYADO : blanco;
@@ -406,21 +419,22 @@ function hojaModeloRutina3(pdf: PDFDocument, negrita: PDFFont, dia: number) {
         lista.select(fila.bloque);
         lista.addToPage(pagina, { x: c.x + 1, y: fila.y + 1, width: c.ancho - 2, height: M3.ALTO_FILA - 2, borderWidth: 0, backgroundColor: color });
         lista.setFontSize(7.5);
-      } else if (c.letra === "J") {
+      } else if (c.letra === "R") {
         // Completado: casilla, centrada en la celda.
         dibujar(celda);
         const lado = 11;
         const casilla = formulario.createCheckBox(nombreCampo);
         casilla.addToPage(pagina, { x: c.x + (c.ancho - lado) / 2, y: fila.y + (M3.ALTO_FILA - lado) / 2, width: lado, height: lado, borderWidth: 1, borderColor: rgb(0.3, 0.3, 0.35), backgroundColor: blanco });
       } else {
-        const izquierda = c.letra === "C" || c.letra === "I";
-        dibujar({ ...celda, campo: nombreCampo, izquierda, variasLineas: izquierda, soloLectura: c.letra === "G" });
+        const izquierda = c.letra === "EJ" || c.letra === "Q";
+        // Ejercicio e info, con letra más chica: así entran dos renglones en la fila.
+        dibujar({ ...celda, campo: nombreCampo, izquierda, variasLineas: izquierda, soloLectura: c.letra === "O", tamanioCampo: izquierda ? 7 : undefined });
       }
     }
   });
 
   for (const c of g.resumen.columnas) {
-    dibujar({ ...g.resumen.encabezado, x: c.x, ancho: c.ancho, texto: c.titulo, color: M3.AZUL, colorTexto: blanco, tamanioTexto: 7.5 });
+    dibujar({ ...g.resumen.encabezado, x: c.x, ancho: c.ancho, texto: c.titulo, color: M3.AZUL, colorTexto: blanco, tamanioTexto: 7 });
   }
   g.resumen.filas.forEach((fila, i) => {
     const color = i % 2 === 0 ? M3.RAYADO : blanco;
