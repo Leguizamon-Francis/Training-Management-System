@@ -29,7 +29,8 @@ export const app = express();
 app.set("trust proxy", env.TRUST_PROXY);
 
 // Encabezados de seguridad. La política de contenido solo permite recursos del propio sistema
-// (pdf.js necesita "blob:" y las planillas dibujan estilos en línea).
+// (pdf.js necesita "blob:" y las planillas dibujan estilos en línea). La única página de afuera que se puede mostrar
+// es el reproductor de YouTube (sin cookies), para los videos de los ejercicios en la rutina del alumno.
 app.use(
   helmet({
     contentSecurityPolicy: {
@@ -41,6 +42,7 @@ app.use(
         imgSrc: ["'self'", "data:", "blob:"],
         fontSrc: ["'self'", "data:"],
         connectSrc: ["'self'"],
+        frameSrc: ["https://www.youtube-nocookie.com"],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
         formAction: ["'self'"],

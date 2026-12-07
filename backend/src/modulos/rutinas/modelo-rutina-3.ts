@@ -8,7 +8,7 @@ import { rgb, type PDFFont, type PDFPage } from "pdf-lib";
 // intensidad. Como en el Excel, el volumen y los totales se calculan con la semana 4.
 // Los campos del Día 1 se llaman como la celda del Excel (B8 bloque, C8-E8 semana 1, F8-H8 semana 2, I8-K8 semana 3,
 // L8-N8 semana 4, O8 volumen, P8 descanso, Q8 info, R8 completado, S8 intensidad); el nombre del ejercicio, que en el
-// Excel no tiene columna propia, es EJ8. Los de los otros días llevan delante el día (D2_B8, D2_EJ8…). Nombre, edad y
+// Excel no tiene columna propia, es EJ8, y el link del video de YouTube que muestra la técnica, VID8. Los de los otros días llevan delante el día (D2_B8, D2_EJ8…). Nombre, edad y
 // deporte se agregaron arriba y son el mismo campo en las cinco hojas.
 
 export const ANCHO_HOJA = 841.89;
@@ -48,7 +48,8 @@ interface Columna {
 }
 export const COLUMNAS: Columna[] = [
   { letra: "B", titulo: "Bloque", ancho: 23 },
-  { letra: "EJ", titulo: "Ejercicio", ancho: 30 },
+  { letra: "EJ", titulo: "Ejercicio", ancho: 26 },
+  { letra: "VID", titulo: "Video", ancho: 14 },
   ...LETRAS_SEMANAS.flatMap(([series, repeticiones, peso], semana) => [
     { letra: series, titulo: "Series", ancho: 7, semana },
     { letra: repeticiones, titulo: "Reps", ancho: 7, semana },
@@ -56,7 +57,7 @@ export const COLUMNAS: Columna[] = [
   ]),
   { letra: "O", titulo: `Volumen sem. ${SEMANAS} (kg)`, ancho: 11 },
   { letra: "P", titulo: "Descanso", ancho: 10 },
-  { letra: "Q", titulo: "Info ejercicio", ancho: 25 },
+  { letra: "Q", titulo: "Info ejercicio", ancho: 20 },
   { letra: "R", titulo: "Completado", ancho: 12 },
   { letra: "S", titulo: "Intensidad", ancho: 11 },
 ];
@@ -287,6 +288,7 @@ export interface SemanaParaAlumno {
 export interface EjercicioParaAlumno {
   bloque: string;
   ejercicio: string;
+  video: string; // link de YouTube: lo escribe el profesor, el alumno solo lo mira
   semanas: SemanaParaAlumno[];
   volumen: string; // calculado (con la última semana)
   descanso: string;
@@ -311,6 +313,7 @@ export function estructuraParaAlumno(): DiaParaAlumno[] {
       ejercicios: EJERCICIOS.map(({ fila }) => ({
         bloque: celda(`B${fila}`),
         ejercicio: celda(`EJ${fila}`),
+        video: celda(`VID${fila}`),
         semanas: LETRAS_SEMANAS.map(([series, repeticiones, peso]) => ({
           series: celda(`${series}${fila}`),
           repeticiones: celda(`${repeticiones}${fila}`),
@@ -326,13 +329,16 @@ export function estructuraParaAlumno(): DiaParaAlumno[] {
   });
 }
 
-// Campos que el alumno puede cambiar: los de los ejercicios, menos el volumen.
+// Campos que el alumno puede cambiar: los de los ejercicios, menos el volumen y el video.
 export function camposEditablesParaAlumno(dias: DiaParaAlumno[]) {
   const campos = new Set<string>();
   for (const dia of dias) {
-    for (const { volumen: _calculado, semanas, ...otros } of dia.ejercicios) {
+    for (const { volumen: _calculado, video: _delProfesor, semanas, ...otros } of dia.ejercicios) {
       for (const campo of [...Object.values(otros), ...semanas.flatMap((semana) => Object.values(semana))]) campos.add(campo);
     }
   }
   return campos;
 }
+
+// Campos con el link del video de cada ejercicio: el alumno los ve pero no los cambia.
+export const camposDeVideo = (dias: DiaParaAlumno[]) => new Set(dias.flatMap((dia) => dia.ejercicios.map((e) => e.video)));

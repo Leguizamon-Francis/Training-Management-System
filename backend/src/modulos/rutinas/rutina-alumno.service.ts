@@ -8,7 +8,7 @@ import { ErrorHttp } from "../../lib/errores";
 import { hoyComoTexto, sumarDias, textoDesdeFecha } from "../../lib/fechas";
 import { prisma } from "../../lib/prisma";
 import * as modeloRutina3 from "./modelo-rutina-3";
-import { camposDeLosDias, estructuraPlanilla6Semanas } from "./planilla-6-semanas";
+import * as planilla6Semanas from "./planilla-6-semanas";
 
 type Valores = Record<string, string>;
 type Ediciones = Record<string, string>; // campo → fecha y hora ISO del último cambio del alumno
@@ -18,14 +18,19 @@ type Ediciones = Record<string, string>; // campo → fecha y hora ISO del últi
 const DIAS_LINK_DESPUES_DEL_FIN = 30;
 
 // Modelos con vista para el celular: la estructura de los días (qué campo guarda cada dato), los campos que el alumno
-// puede cambiar y, si el modelo tiene cuentas, los campos que calcula el sistema (se mandan ya calculados).
-const DIAS_6_SEMANAS = estructuraPlanilla6Semanas();
+// puede cambiar, los que solo ve (el link del video de cada ejercicio) y, si el modelo tiene cuentas, los campos que calcula el sistema (se mandan ya calculados).
+const DIAS_6_SEMANAS = planilla6Semanas.estructuraPlanilla6Semanas();
 const DIAS_MODELO_3 = modeloRutina3.estructuraParaAlumno();
-const VISTAS: Partial<Record<TipoBloque, { dias: unknown; editables: Set<string>; calcular?: (valores: Valores) => Valores; extra?: object }>> = {
-  PLANILLA_6_SEMANAS: { dias: DIAS_6_SEMANAS, editables: camposDeLosDias(DIAS_6_SEMANAS) },
+const VISTAS: Partial<Record<TipoBloque, { dias: unknown; editables: Set<string>; soloLectura: Set<string>; calcular?: (valores: Valores) => Valores; extra?: object }>> = {
+  PLANILLA_6_SEMANAS: {
+    dias: DIAS_6_SEMANAS,
+    editables: planilla6Semanas.camposDeLosDias(DIAS_6_SEMANAS),
+    soloLectura: planilla6Semanas.camposDeVideo(DIAS_6_SEMANAS),
+  },
   MODELO_RUTINA_3: {
     dias: DIAS_MODELO_3,
     editables: modeloRutina3.camposEditablesParaAlumno(DIAS_MODELO_3),
+    soloLectura: modeloRutina3.camposDeVideo(DIAS_MODELO_3),
     calcular: (valores) => modeloRutina3.calcular(valores).campos,
     extra: { bloques: modeloRutina3.BLOQUES, marcado: modeloRutina3.MARCADO },
   },
@@ -80,9 +85,9 @@ async function buscarPorLink(link: string) {
 export async function rutinaParaAlumno(link: string) {
   const { rutina, vista } = await buscarPorLink(link);
   const todos = rutina.valores as Valores;
-  // Solo los campos de los días (y los datos de arriba): nada más de la base viaja al celular.
+  // Solo los campos de los días: nada más de la base viaja al celular.
   const valores: Valores = {};
-  for (const campo of vista.editables) if (todos[campo]) valores[campo] = todos[campo];
+  for (const campo of [...vista.editables, ...vista.soloLectura]) if (todos[campo]) valores[campo] = todos[campo];
   return {
     modelo: rutina.tipo,
     ...vista.extra,

@@ -11,6 +11,7 @@ export interface EjercicioPlanilla {
   descanso: string;
   numero: string;
   ejercicio: string;
+  video: string; // link de YouTube (solo lo cambia el profesor)
   notas: string;
   rm: string;
   semanas: Record<ClaveSemana, string[]>[]; // dos campos (dos renglones) o uno, según la columna
@@ -26,6 +27,7 @@ export interface SemanaModelo3 {
 export interface EjercicioModelo3 {
   bloque: string;
   ejercicio: string;
+  video: string; // link de YouTube (solo lo cambia el profesor)
   semanas: SemanaModelo3[]; // 4; las cuentas usan la última
   volumen: string; // calculado
   descanso: string;

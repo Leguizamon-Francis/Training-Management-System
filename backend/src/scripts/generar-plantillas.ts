@@ -2,10 +2,11 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PDFDocument, StandardFonts, TextAlignment, rgb, type Color, type PDFFont, type PDFPage } from "pdf-lib";
 import * as M3 from "../modulos/rutinas/modelo-rutina-3";
-import { ANCHOS_INICIO, COLUMNAS_SEMANA, columnaExcel, DIAS, SEMANAS } from "../modulos/rutinas/planilla-6-semanas";
+import { ANCHO_VIDEO, ANCHOS_INICIO, COLUMNAS_SEMANA, columnaExcel, DIAS, SEMANAS } from "../modulos/rutinas/planilla-6-semanas";
 
 // Genera los PDF rellenables de las rutinas a partir del diseño de los Excel de modelos de rutina.
-// Cada campo se llama como su celda (A4, B4…), salvo nombre, edad, deporte y las fechas.
+// Cada campo se llama como su celda (A4, B4…), salvo nombre, edad, deporte, las fechas y el link del video de cada
+// ejercicio (VID y la fila: VID4…), que va en una columna agregada al lado de la de ejercicios.
 // Uso: npm run plantillas (desde backend). Regenerar no afecta a las rutinas guardadas mientras
 // no cambien los nombres de los campos.
 
@@ -19,6 +20,8 @@ interface Celda {
   valor?: string; // valor inicial del campo
   color?: Color;
   izquierda?: boolean;
+  variasLineas?: boolean;
+  tamanioCampo?: number;
 }
 
 interface Modelo {
@@ -54,6 +57,38 @@ function letra(columna: number) {
 function campoDeCelda(columna: number, fila: number, extras: Partial<Celda> = {}): Celda {
   return { columna, fila, campo: `${letra(columna)}${fila}`, ...extras };
 }
+
+// Columna "Video" (link de YouTube con la técnica) al lado de la de ejercicios, en los modelos hechos de un Excel que
+// no la tiene. Las celdas se corren una columna a la derecha pero los campos conservan su nombre (el de la celda del
+// Excel), así las rutinas ya guardadas se siguen abriendo igual. Lo que estaba en la columna de ejercicios fuera de la
+// tabla (títulos de arriba, renglones sueltos de abajo) se estira sobre la columna nueva. deEjercicio: cuánto del ancho
+// del video se le saca a la columna de ejercicios (lo demás achica a todas por igual).
+const TAMANIO_VIDEO = 5.5;
+
+function conColumnaVideo(modelo: Modelo, columnaEjercicio: number, filaTitulos: number, filasEjercicios: number[], ancho: number, deEjercicio = 0): Modelo {
+  const nueva = columnaEjercicio + 1;
+  const celdas: Celda[] = [];
+  for (const celda of modelo.celdas) {
+    const ultima = celda.columna + (celda.ancho ?? 1) - 1;
+    if (celda.columna > columnaEjercicio) {
+      celdas.push({ ...celda, columna: celda.columna + 1 });
+    } else if (ultima < columnaEjercicio) {
+      celdas.push(celda);
+    } else if (celda.columna === columnaEjercicio && celda.fila === filaTitulos) {
+      celdas.push(celda, { columna: nueva, fila: celda.fila, texto: "VIDEO", color: celda.color });
+    } else if (celda.columna === columnaEjercicio && filasEjercicios.includes(celda.fila)) {
+      celdas.push(celda, { columna: nueva, fila: celda.fila, campo: `VID${celda.fila}`, color: celda.color, izquierda: true, variasLineas: true, tamanioCampo: TAMANIO_VIDEO });
+    } else {
+      celdas.push({ ...celda, ancho: (celda.ancho ?? 1) + 1 });
+    }
+  }
+  const columnas = [...modelo.columnas];
+  columnas[columnaEjercicio] -= deEjercicio;
+  columnas.splice(nueva, 0, ancho);
+  return { ...modelo, columnas, celdas };
+}
+
+const filasDesde = (desde: number, hasta: number) => Array.from({ length: hasta - desde + 1 }, (_, i) => desde + i);
 
 const NARANJA = hex("FF9900");
 const ROSA = hex("EA9999");
@@ -246,7 +281,8 @@ async function guardar(pdf: PDFDocument, nombre: string, carpeta: string) {
 // la primera hoja se agregaron nombre, edad y deporte, como en los otros modelos.
 
 // SEMANAS, COLUMNAS_SEMANA, ANCHOS_INICIO, DIAS y columnaExcel están en modulos/rutinas/planilla-6-semanas.ts:
-// la vista del celular para el alumno usa la misma estructura.
+// la vista del celular para el alumno usa la misma estructura. La columna "Video" va después del ejercicio (C): las
+// posiciones de dibujo se corren una desde la D, pero los nombres de los campos siguen siendo los del Excel.
 
 const ALTO_TITULO = 18; // fila "Dia 1 / SEMANA 1…"
 const ALTO_COLUMNAS = 36; // fila con el nombre de cada columna
@@ -260,11 +296,15 @@ async function planilla6Semanas(carpeta: string) {
   const CELESTE = hex("D0E0E3");
   const GRIS = hex("F3F3F3");
   const columnasSemana = Array.from({ length: SEMANAS }, () => COLUMNAS_SEMANA).flat();
-  const anchos = [...ANCHOS_INICIO, ...columnasSemana.map((c) => c.ancho)];
-  const xDe = (columna: number) => MARGEN + anchos.slice(0, columna).reduce((suma, a) => suma + a, 0);
-  const anchoDe = (columna: number, cuantas = 1) => anchos.slice(columna, columna + cuantas).reduce((suma, a) => suma + a, 0);
+  const VIDEO = 3; // posición de dibujo de la columna nueva
+  const anchos = [...ANCHOS_INICIO.slice(0, VIDEO), ANCHO_VIDEO, ...ANCHOS_INICIO.slice(VIDEO), ...columnasSemana.map((c) => c.ancho)];
+  // Las columnas se nombran como en el Excel (sin la del video): de la D en adelante se dibujan una más a la derecha.
+  const posicion = (columna: number) => (columna >= VIDEO ? columna + 1 : columna);
+  const xDe = (columna: number) => MARGEN + anchos.slice(0, posicion(columna)).reduce((suma, a) => suma + a, 0);
+  const anchoDe = (columna: number, cuantas = 1) => anchos.slice(posicion(columna), posicion(columna) + cuantas).reduce((suma, a) => suma + a, 0);
+  const xVideo = MARGEN + anchos.slice(0, VIDEO).reduce((suma, a) => suma + a, 0);
   const maxRenglones = Math.max(...DIAS.map((dia) => dia.descansos.reduce((suma, n) => suma + n, 0) * 2));
-  const anchoHoja = xDe(anchos.length) + MARGEN;
+  const anchoHoja = MARGEN + anchos.reduce((suma, a) => suma + a, 0) + MARGEN;
   const altoHoja = 2 * MARGEN + ALTO_DATOS_ALUMNO + SEPARACION + ALTO_TITULO + ALTO_COLUMNAS + maxRenglones * ALTO_RENGLON;
 
   const pdf = await PDFDocument.create();
@@ -299,6 +339,7 @@ async function planilla6Semanas(carpeta: string) {
     dibujar({ ...encabezado, x: xDe(0), y: yTitulo, ancho: anchoDe(0), alto: ALTO_TITULO, texto: dia.titulo, tamanioTexto: TAMANIO_LETRA });
     dibujar({ ...encabezado, x: xDe(0), y: yColumnas, ancho: anchoDe(0), alto: ALTO_COLUMNAS, texto: "DESCANSOS" });
     dibujar({ ...encabezado, x: xDe(1), y: yColumnas, ancho: anchoDe(1, 2), alto: altoDoble });
+    dibujar({ ...encabezado, x: xVideo, y: yColumnas, ancho: ANCHO_VIDEO, alto: altoDoble, texto: "VIDEO (LINK DE YOUTUBE)" });
     dibujar({ ...encabezado, x: xDe(3), y: yColumnas, ancho: anchoDe(3), alto: altoDoble, texto: "NOTAS DE LOS EJERCICIOS (EXPLICACIONES BREVES)" });
     dibujar({ x: xDe(4), y: yColumnas, ancho: anchoDe(4), alto: altoDoble, texto: "RM ANTERIORES", tamanioTexto: TAMANIO_ENCABEZADO });
     for (let semana = 0; semana < SEMANAS; semana++) {
@@ -320,6 +361,7 @@ async function planilla6Semanas(carpeta: string) {
         const dosRenglones = { y, alto: 2 * ALTO_RENGLON };
         dibujar({ ...dosRenglones, x: xDe(1), ancho: anchoDe(1), campo: `B${fila}` });
         dibujar({ ...dosRenglones, x: xDe(2), ancho: anchoDe(2), campo: `C${fila}`, izquierda: true, variasLineas: true });
+        dibujar({ ...dosRenglones, x: xVideo, ancho: ANCHO_VIDEO, campo: `VID${fila}`, izquierda: true, variasLineas: true, tamanioCampo: 6 });
         dibujar({ ...dosRenglones, x: xDe(3), ancho: anchoDe(3), campo: `D${fila}`, izquierda: true, variasLineas: true });
         dibujar({ ...dosRenglones, x: xDe(4), ancho: anchoDe(4), campo: `E${fila}` });
         columnasSemana.forEach((columna, i) => {
@@ -426,9 +468,11 @@ function hojaModeloRutina3(pdf: PDFDocument, negrita: PDFFont, dia: number) {
         const casilla = formulario.createCheckBox(nombreCampo);
         casilla.addToPage(pagina, { x: c.x + (c.ancho - lado) / 2, y: fila.y + (M3.ALTO_FILA - lado) / 2, width: lado, height: lado, borderWidth: 1, borderColor: rgb(0.3, 0.3, 0.35), backgroundColor: blanco });
       } else {
-        const izquierda = c.letra === "EJ" || c.letra === "Q";
-        // Ejercicio e info, con letra más chica: así entran dos renglones en la fila.
-        dibujar({ ...celda, campo: nombreCampo, izquierda, variasLineas: izquierda, soloLectura: c.letra === "O", tamanioCampo: izquierda ? 7 : undefined });
+        const video = c.letra === "VID";
+        const izquierda = c.letra === "EJ" || c.letra === "Q" || video;
+        // Ejercicio, video e info, con letra más chica: así entran dos renglones en la fila.
+        const tamanioCampo = video ? TAMANIO_VIDEO : izquierda ? 7 : undefined;
+        dibujar({ ...celda, campo: nombreCampo, izquierda, variasLineas: izquierda, soloLectura: c.letra === "O", tamanioCampo });
       }
     }
   });
@@ -449,8 +493,8 @@ function hojaModeloRutina3(pdf: PDFDocument, negrita: PDFFont, dia: number) {
 async function main() {
   const carpeta = path.resolve(process.cwd(), "plantillas");
   await mkdir(carpeta, { recursive: true });
-  await generar(modeloRutina(), carpeta);
-  await generar(modeloRutina2(), carpeta);
+  await generar(conColumnaVideo(modeloRutina(), 0, 3, filasDesde(4, 24), 16), carpeta);
+  await generar(conColumnaVideo(modeloRutina2(), 1, 3, filasDesde(4, 31), 10, 10), carpeta);
   await planilla6Semanas(carpeta);
   await modeloRutina3(carpeta);
 }

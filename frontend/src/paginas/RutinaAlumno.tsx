@@ -3,12 +3,14 @@ import { useParams } from "react-router";
 import { ErrorApi } from "../api/cliente";
 import { rutinaAlumnoApi, type ClaveSemana, type DiaModelo3, type EjercicioModelo3, type EjercicioPlanilla } from "../api/rutinaAlumno";
 import Cargando from "../componentes/Cargando";
+import VideoEjercicio from "../componentes/VideoEjercicio";
 import { Logo } from "../componentes/Iconos";
 import { useCarga } from "../hooks/useCarga";
 import { formatearFecha } from "../utils/formato";
 
 // Pantalla del alumno (sin usuario, con el link que le pasó el profesor): elige el día y la semana, ve todos los
-// ejercicios de ese día y puede cambiar cualquier casillero. Lo que escribe se guarda solo, a los pocos segundos.
+// ejercicios de ese día y puede cambiar cualquier casillero (menos el video de cada ejercicio, que se mira en una
+// ventana sin salir de la página). Lo que escribe se guarda solo, a los pocos segundos.
 // En "Modelo Rutina 3" las cuentas (volumen, totales, progreso, con la última semana) las hace el servidor y vuelven
 // con cada guardado.
 
@@ -200,7 +202,7 @@ function VistaPlanilla6Semanas({ dias, v, cambiar, indicador }: PropsVista & { d
   const cantidadSemanas = dias[0]?.ejercicios[0]?.semanas.length ?? 0;
   const ejercicios = dia !== null && semana !== null ? dias[dia].ejercicios : [];
   const tieneAlgo = (e: EjercicioPlanilla) =>
-    [e.ejercicio, e.numero, e.notas, e.rm].some((campo) => v(campo).trim()) ||
+    [e.ejercicio, e.video, e.numero, e.notas, e.rm].some((campo) => v(campo).trim()) ||
     Object.values(e.semanas[semana ?? 0]).flat().some((campo) => v(campo).trim());
   const llenos = ejercicios.filter(tieneAlgo);
   const vacios = ejercicios.filter((e) => !tieneAlgo(e));
@@ -283,6 +285,7 @@ function Ejercicio({ ejercicio: e, semana, v, cambiar }: PropsEjercicio) {
           placeholder="Ejercicio"
         />
       </div>
+      <VideoEjercicio link={v(e.video)} ejercicio={v(e.ejercicio)} />
 
       {texto(e.notas, "Notas", true)}
       <div className="ejercicio-alumno-dos">
@@ -344,7 +347,7 @@ function VistaModelo3({ dias, bloques, marcado, v, calculado, cambiar, indicador
   const cantidadSemanas = dias[0]?.ejercicios[0]?.semanas.length ?? 0;
   // El bloque no cuenta: todas las filas traen uno de entrada.
   const tieneAlgo = (e: EjercicioModelo3) =>
-    [e.ejercicio, e.descanso, e.info, e.completado, e.intensidad, ...Object.values(e.semanas[semana ?? 0])].some((campo) => v(campo).trim());
+    [e.ejercicio, e.video, e.descanso, e.info, e.completado, e.intensidad, ...Object.values(e.semanas[semana ?? 0])].some((campo) => v(campo).trim());
   const actual = dia !== null ? dias[dia] : null;
   const ejercicios = actual?.ejercicios ?? [];
   const llenos = ejercicios.filter(tieneAlgo);
@@ -448,6 +451,7 @@ function EjercicioDia({ ejercicio: e, semana, ultimaSemana, bloques, marcado, v,
       <div className="ejercicio-alumno-titulo">
         <TextoQueCrece valor={v(e.ejercicio)} cambiar={(valor) => cambiar(e.ejercicio, valor)} etiqueta="Ejercicio" placeholder="Ejercicio" />
       </div>
+      <VideoEjercicio link={v(e.video)} ejercicio={v(e.ejercicio)} />
       <label className="completado-alumno">
         <input type="checkbox" checked={hecho} onChange={(ev) => cambiar(e.completado, ev.target.checked ? marcado : "")} />
         Completado

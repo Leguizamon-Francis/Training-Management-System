@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { calcular, calcularDia, CAMPOS_CALCULADOS, camposEditablesParaAlumno, DIAS, estructuraParaAlumno, MARCADO } from "./modelo-rutina-3";
+import { calcular, calcularDia, CAMPOS_CALCULADOS, camposDeVideo, camposEditablesParaAlumno, DIAS, estructuraParaAlumno, MARCADO } from "./modelo-rutina-3";
+import { camposDeLosDias, camposDeVideo as videosDePlanilla, estructuraPlanilla6Semanas } from "./planilla-6-semanas";
 
 // Series, repeticiones y peso de la semana 4 están en las columnas L, M y N; las de las semanas 1 a 3 no entran en las cuentas.
 
@@ -74,4 +75,19 @@ test("vista del alumno: campos editables sin los calculados", () => {
   assert.equal(editables.size, DIAS * 15 * 18);
   assert.ok(editables.has("EJ8") && editables.has("C8") && editables.has("D5_S22"));
   assert.ok([...editables].every((campo) => !CAMPOS_CALCULADOS.has(campo)));
+});
+
+test("el video de cada ejercicio lo ve el alumno pero no lo puede cambiar (en los dos modelos con link)", () => {
+  const dias = estructuraParaAlumno();
+  const videos = camposDeVideo(dias);
+  assert.equal(videos.size, DIAS * 15);
+  assert.ok(videos.has("VID8") && videos.has("D5_VID22"));
+  const editables = camposEditablesParaAlumno(dias);
+  for (const campo of videos) assert.ok(!editables.has(campo), campo);
+
+  const planilla = estructuraPlanilla6Semanas();
+  const videosPlanilla = videosDePlanilla(planilla);
+  assert.ok(videosPlanilla.has("VID3"));
+  const editablesPlanilla = camposDeLosDias(planilla);
+  for (const campo of videosPlanilla) assert.ok(!editablesPlanilla.has(campo), campo);
 });

@@ -2709,6 +2709,60 @@ button.indicador:hover {
   border-color: var(--color-ok);
 }
 
+/* "Ver video" de cada ejercicio en la rutina del alumno: abre el video de YouTube en una ventana. */
+.boton-video {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: 100%;
+  margin-bottom: 0.75rem;
+}
+
+.icono-video {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.video-invalido {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+}
+
+.dialogo-video {
+  width: min(56rem, calc(100% - 2rem));
+}
+
+.dialogo-video-titulo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.dialogo-video-titulo h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dialogo-video-titulo button {
+  flex-shrink: 0;
+}
+
+.marco-video {
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radio);
+  overflow: hidden;
+}
+
+.marco-video iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
 .completado-alumno {
   display: flex;
   align-items: center;

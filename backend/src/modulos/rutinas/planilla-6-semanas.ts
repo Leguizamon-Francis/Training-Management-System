@@ -23,6 +23,9 @@ export const COLUMNAS_SEMANA: { clave: ClaveSemana; titulo: string; ancho: numbe
 
 // Columnas A a E: descansos, número, ejercicio, notas y RM anteriores.
 export const ANCHOS_INICIO = [52, 22, 150, 170, 46];
+// Columna "Video" (link de YouTube con la técnica), dibujada al lado del ejercicio. No es del Excel: sus campos se
+// llaman VID y la fila (VID3…), así las letras de las demás columnas no cambian.
+export const ANCHO_VIDEO = 80;
 
 // Fila del encabezado de cada día en el Excel y cuántos ejercicios abarca cada descanso (columna A).
 // En el Excel el quinto día también dice "Dia 4".
@@ -44,6 +47,7 @@ export interface EjercicioPlanilla {
   descanso: string; // campo de la columna A (lo comparten los ejercicios del mismo descanso)
   numero: string;
   ejercicio: string;
+  video: string; // link de YouTube: lo escribe el profesor, el alumno solo lo mira
   notas: string;
   rm: string;
   // Por semana: los campos de cada columna. Las de dos renglones tienen dos campos; las demás, uno.
@@ -71,7 +75,7 @@ export function estructuraPlanilla6Semanas(): DiaPlanilla[] {
           });
           return campos;
         });
-        ejercicios.push({ descanso, numero: `B${fila}`, ejercicio: `C${fila}`, notas: `D${fila}`, rm: `E${fila}`, semanas });
+        ejercicios.push({ descanso, numero: `B${fila}`, ejercicio: `C${fila}`, video: `VID${fila}`, notas: `D${fila}`, rm: `E${fila}`, semanas });
         fila += 2;
       }
     }
@@ -79,14 +83,17 @@ export function estructuraPlanilla6Semanas(): DiaPlanilla[] {
   });
 }
 
-// Todos los campos que aparecen en la vista del alumno (todos los de los días; no nombre, edad ni deporte).
+// Campos que el alumno puede cambiar: todos los de los días menos el video (no nombre, edad ni deporte).
 export function camposDeLosDias(dias: DiaPlanilla[]) {
   const campos = new Set<string>();
   for (const dia of dias) {
-    for (const { semanas, ...fijos } of dia.ejercicios) {
+    for (const { semanas, video: _delProfesor, ...fijos } of dia.ejercicios) {
       Object.values(fijos).forEach((campo) => campos.add(campo));
       semanas.forEach((semana) => Object.values(semana).flat().forEach((campo) => campos.add(campo)));
     }
   }
   return campos;
 }
+
+// Campos con el link del video de cada ejercicio: el alumno los ve pero no los cambia.
+export const camposDeVideo = (dias: DiaPlanilla[]) => new Set(dias.flatMap((dia) => dia.ejercicios.map((e) => e.video)));
