@@ -2729,8 +2729,11 @@ button.indicador:hover {
   font-size: 0.9rem;
 }
 
+/* El ancho también depende del alto de la pantalla: con el celular acostado, el video (16:9) más el título tienen
+   que entrar sin deslizar. */
 .dialogo-video {
-  width: min(56rem, calc(100% - 2rem));
+  width: min(56rem, calc(100% - 2rem), calc((100dvh - 9rem) * 16 / 9));
+  max-height: calc(100dvh - 1.5rem);
 }
 
 .dialogo-video-titulo {
