@@ -259,9 +259,9 @@ function Ejercicio({ ejercicio: e, semana, v, cambiar }: PropsEjercicio) {
     <label className="campo">
       {etiqueta}
       {varias ? (
-        <textarea rows={2} value={v(campo)} onChange={(ev) => cambiar(campo, ev.target.value)} />
+        <TextoQueCrece valor={v(campo)} cambiar={(valor) => cambiar(campo, valor)} />
       ) : (
-        <input type="text" value={v(campo)} onChange={(ev) => cambiar(campo, ev.target.value)} />
+        <TextoQueCrece valor={v(campo)} cambiar={(valor) => cambiar(campo, valor)} unRenglon />
       )}
     </label>
   );
@@ -269,21 +269,15 @@ function Ejercicio({ ejercicio: e, semana, v, cambiar }: PropsEjercicio) {
   return (
     <article className="tarjeta ejercicio-alumno">
       <div className="ejercicio-alumno-titulo">
-        <input
-          type="text"
+        <TextoQueCrece
           className="ejercicio-alumno-numero"
-          value={v(e.numero)}
-          onChange={(ev) => cambiar(e.numero, ev.target.value)}
-          aria-label="Número"
+          valor={v(e.numero)}
+          cambiar={(valor) => cambiar(e.numero, valor)}
+          etiqueta="Número"
           placeholder="N°"
+          unRenglon
         />
-        <input
-          type="text"
-          value={v(e.ejercicio)}
-          onChange={(ev) => cambiar(e.ejercicio, ev.target.value)}
-          aria-label="Ejercicio"
-          placeholder="Ejercicio"
-        />
+        <TextoQueCrece valor={v(e.ejercicio)} cambiar={(valor) => cambiar(e.ejercicio, valor)} etiqueta="Ejercicio" placeholder="Ejercicio" unRenglon />
       </div>
       <VideoEjercicio link={v(e.video)} ejercicio={v(e.ejercicio)} />
 
@@ -310,11 +304,11 @@ function Ejercicio({ ejercicio: e, semana, v, cambiar }: PropsEjercicio) {
                 const campo = campos[c.clave][renglon];
                 return (
                   <td key={c.clave}>
-                    <input
-                      type="text"
-                      value={v(campo)}
-                      onChange={(ev) => cambiar(campo, ev.target.value)}
-                      aria-label={`${c.titulo}, renglón ${renglon + 1}`}
+                    <TextoQueCrece
+                      valor={v(campo)}
+                      cambiar={(valor) => cambiar(campo, valor)}
+                      etiqueta={`${c.titulo}, renglón ${renglon + 1}`}
+                      unRenglon
                     />
                   </td>
                 );
@@ -440,7 +434,7 @@ function EjercicioDia({ ejercicio: e, semana, ultimaSemana, bloques, marcado, v,
       {varias ? (
         <TextoQueCrece valor={v(campo)} cambiar={(valor) => cambiar(campo, valor)} />
       ) : (
-        <input type="text" value={v(campo)} onChange={(ev) => cambiar(campo, ev.target.value)} />
+        <TextoQueCrece valor={v(campo)} cambiar={(valor) => cambiar(campo, valor)} unRenglon />
       )}
     </label>
   );
@@ -449,7 +443,7 @@ function EjercicioDia({ ejercicio: e, semana, ultimaSemana, bloques, marcado, v,
   return (
     <article className={hecho ? "tarjeta ejercicio-alumno ejercicio-hecho" : "tarjeta ejercicio-alumno"}>
       <div className="ejercicio-alumno-titulo">
-        <TextoQueCrece valor={v(e.ejercicio)} cambiar={(valor) => cambiar(e.ejercicio, valor)} etiqueta="Ejercicio" placeholder="Ejercicio" />
+        <TextoQueCrece valor={v(e.ejercicio)} cambiar={(valor) => cambiar(e.ejercicio, valor)} etiqueta="Ejercicio" placeholder="Ejercicio" unRenglon />
       </div>
       <VideoEjercicio link={v(e.video)} ejercicio={v(e.ejercicio)} />
       <label className="completado-alumno">
@@ -484,14 +478,18 @@ function EjercicioDia({ ejercicio: e, semana, ultimaSemana, bloques, marcado, v,
 }
 
 // Cuadro de texto que crece con lo escrito: en el celular se lee todo sin deslizar adentro del cuadro.
+// Con `unRenglon` (campos de una línea en la planilla) el texto solo se acomoda en varios renglones para que se vea
+// entero: Enter no agrega saltos de línea y los que lleguen al pegar se cambian por espacios.
 interface PropsTextoQueCrece {
   valor: string;
   cambiar: (valor: string) => void;
   etiqueta?: string;
   placeholder?: string;
+  className?: string;
+  unRenglon?: boolean;
 }
 
-function TextoQueCrece({ valor, cambiar, etiqueta, placeholder }: PropsTextoQueCrece) {
+function TextoQueCrece({ valor, cambiar, etiqueta, placeholder, className, unRenglon = false }: PropsTextoQueCrece) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const cuadro = ref.current;
@@ -514,10 +512,12 @@ function TextoQueCrece({ valor, cambiar, etiqueta, placeholder }: PropsTextoQueC
   return (
     <textarea
       ref={ref}
-      className="texto-que-crece"
+      className={className ? `texto-que-crece ${className}` : "texto-que-crece"}
       rows={1}
       value={valor}
-      onChange={(ev) => cambiar(ev.target.value)}
+      onChange={(ev) => cambiar(unRenglon ? ev.target.value.replace(/\r?\n/g, " ") : ev.target.value)}
+      onKeyDown={unRenglon ? (ev) => ev.key === "Enter" && ev.preventDefault() : undefined}
+      enterKeyHint={unRenglon ? "next" : undefined}
       aria-label={etiqueta}
       placeholder={placeholder}
     />

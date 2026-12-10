@@ -2607,13 +2607,14 @@ button.indicador:hover {
 
 .ejercicio-alumno-titulo {
   display: flex;
+  align-items: flex-start;
   gap: 0.5rem;
   margin-bottom: 0.75rem;
 }
 
 .ejercicio-alumno-titulo input,
 .ejercicio-alumno-titulo textarea,
-.series-alumno input {
+.series-alumno textarea {
   padding: 0.5rem;
   border: 2px solid var(--color-borde);
   border-radius: var(--radio);
@@ -2625,8 +2626,7 @@ button.indicador:hover {
   min-width: 0;
 }
 
-.ejercicio-alumno-titulo textarea,
-.ejercicio-alumno-titulo input:not(.ejercicio-alumno-numero) {
+.ejercicio-alumno-titulo textarea:not(.ejercicio-alumno-numero) {
   font-size: 1.1rem;
   font-weight: 700;
 }
@@ -2656,7 +2656,11 @@ button.indicador:hover {
   text-align: center;
 }
 
-.series-alumno input {
+.series-alumno td {
+  vertical-align: top;
+}
+
+.series-alumno textarea {
   text-align: center;
   padding: 0.5rem 0.2rem;
 }
@@ -2791,8 +2795,8 @@ button.indicador:hover {
   gap: 0.5rem;
 }
 
-.ejercicio-alumno-tres input,
-.ejercicio-alumno-dos input {
+.ejercicio-alumno-tres textarea,
+.ejercicio-alumno-dos textarea {
   min-width: 0;
   width: 100%;
 }
