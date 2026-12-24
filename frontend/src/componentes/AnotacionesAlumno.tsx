@@ -1,14 +1,23 @@
 import { useState, type FormEvent } from "react";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Divider from "@mui/material/Divider";
+import MenuItem from "@mui/material/MenuItem";
+import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import { anotacionesApi, type Anotacion, type DatosAnotacion, type TipoAnotacion } from "../api/anotaciones";
-import { ErrorApi } from "../api/cliente";
 import { useCarga } from "../hooks/useCarga";
+import { useEnvio } from "../hooks/useEnvio";
 import { useListaCorta } from "../hooks/useListaCorta";
 import { ETIQUETAS_TIPO_ANOTACION } from "../utils/anotaciones";
 import { formatearFecha, hoyComoTexto } from "../utils/formato";
 import BotonVerTodos from "./BotonVerTodos";
-import Campo from "./Campo";
+import CampoFecha from "./CampoFecha";
 import Cargando from "./Cargando";
 import Desplegable from "./Desplegable";
+import Insignia from "./Insignia";
 import { useConfirmar } from "./Confirmar";
 
 // Caracteres del detalle que se muestran antes de "Ver más".
@@ -39,67 +48,63 @@ interface PropsFormulario {
 // Se usa para cargar una anotación nueva y para editar una existente.
 function FormularioAnotacion({ inicial, textoBoton, onGuardar, onCancelar }: PropsFormulario) {
   const [datos, setDatos] = useState(inicial);
-  const [guardando, setGuardando] = useState(false);
-  const [error, setError] = useState("");
-  const [errores, setErrores] = useState<Record<string, string[]>>({});
+  const { guardando, error, errores, erroresDe, enviar } = useEnvio();
 
   function cambiar(campo: keyof DatosAnotacion, valor: string) {
     setDatos((anteriores) => ({ ...anteriores, [campo]: valor }));
   }
 
-  async function enviar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
-    setError("");
-    setErrores({});
-    setGuardando(true);
-    try {
+
+  function guardar(evento: FormEvent<HTMLFormElement>) {
+    return enviar(evento, async () => {
       await onGuardar(datos);
-      // Al cargar una nueva, el formulario queda limpio para la siguiente.
-      setDatos(anotacionVacia());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo guardar");
-      if (err instanceof ErrorApi) setErrores(err.campos);
-    } finally {
-      setGuardando(false);
-    }
+      setDatos(anotacionVacia()); // al cargar una nueva, el formulario queda limpio para la siguiente
+    });
   }
 
   return (
-    <form className="formulario-anotacion" onSubmit={enviar} noValidate>
-      {error && <p className="mensaje-error">{error}</p>}
-      <div className="grilla">
-        <Campo etiqueta="Fecha" obligatorio errores={errores.fecha}>
-          <input type="date" value={datos.fecha} max={hoyComoTexto()} onChange={(e) => cambiar("fecha", e.target.value)} />
-        </Campo>
-        <Campo etiqueta="Tipo" obligatorio errores={errores.tipo}>
-          <select value={datos.tipo} onChange={(e) => cambiar("tipo", e.target.value)}>
-            {Object.entries(ETIQUETAS_TIPO_ANOTACION).map(([valor, etiqueta]) => (
-              <option key={valor} value={valor}>
-                {etiqueta}
-              </option>
-            ))}
-          </select>
-        </Campo>
-      </div>
-      <Campo etiqueta="Detalle" obligatorio errores={errores.detalle}>
-        <textarea
-          rows={3}
-          value={datos.detalle}
-          onChange={(e) => cambiar("detalle", e.target.value)}
-          placeholder="Ej.: se reemplazó sentadilla con barra por sentadilla goblet"
+    <Stack component="form" spacing={2} onSubmit={guardar} noValidate>
+      {error && <Alert severity="error">{error}</Alert>}
+      <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(16.25rem, 100%), 1fr))", gap: 2 }}>
+        <CampoFecha
+          etiqueta="Fecha"
+          obligatorio
+          valor={datos.fecha}
+          onCambio={(valor) => cambiar("fecha", valor)}
+          max={hoyComoTexto()}
+          error={Boolean(errores.fecha?.length)}
+          ayuda={errores.fecha?.join(" ")}
         />
-      </Campo>
-      <div className="acciones acciones-formulario">
-        <button type="submit" className="boton" disabled={guardando}>
-          {guardando ? "Guardando…" : textoBoton}
-        </button>
+        <TextField select label="Tipo" required value={datos.tipo} onChange={(e) => cambiar("tipo", e.target.value)} {...erroresDe("tipo")}>
+          {Object.entries(ETIQUETAS_TIPO_ANOTACION).map(([valor, etiqueta]) => (
+            <MenuItem key={valor} value={valor}>
+              {etiqueta}
+            </MenuItem>
+          ))}
+        </TextField>
+      </Box>
+      <TextField
+        label="Detalle"
+        required
+        multiline
+        minRows={3}
+        value={datos.detalle}
+        onChange={(e) => cambiar("detalle", e.target.value)}
+        placeholder="Ej.: se reemplazó sentadilla con barra por sentadilla goblet"
+        {...erroresDe("detalle")}
+      />
+      {/* Abajo a la derecha: Cancelar (si hay) y después Guardar. */}
+      <Stack direction="row" sx={{ justifyContent: "flex-end", flexWrap: "wrap", gap: 1 }}>
         {onCancelar && (
-          <button type="button" className="boton-secundario" onClick={onCancelar}>
+          <Button variant="outlined" onClick={onCancelar}>
             Cancelar
-          </button>
+          </Button>
         )}
-      </div>
-    </form>
+        <Button type="submit" variant="contained" disabled={guardando}>
+          {guardando ? "Guardando…" : textoBoton}
+        </Button>
+      </Stack>
+    </Stack>
   );
 }
 
@@ -154,75 +159,82 @@ export default function AnotacionesAlumno({ alumnoId }: { alumnoId: number }) {
     <Desplegable titulo="Anotaciones de entrenamiento">
       <FormularioAnotacion inicial={anotacionVacia()} textoBoton="Agregar anotación" onGuardar={crear} />
 
-      <div className="separador" />
+      <Divider sx={{ borderBottomWidth: 2, mt: 2, mb: 2 }} />
 
-      {error && <p className="mensaje-error">{error}</p>}
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
 
       {anotaciones === null ? (
         !error && <Cargando />
       ) : anotaciones.length === 0 ? (
-        <p className="texto-suave">Todavía no hay anotaciones.</p>
+        <Typography sx={{ color: "text.secondary" }}>Todavía no hay anotaciones.</Typography>
       ) : (
         <>
-          <div className="lista-encabezado">
-            <span className="texto-suave">
+          <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", gap: 1, mb: 1 }}>
+            <Typography sx={{ color: "text.secondary" }}>
               {filtradas.length} {filtradas.length === 1 ? "anotación" : "anotaciones"}
-            </span>
-            <select
+            </Typography>
+            <TextField
+              select
               value={filtroTipo}
               onChange={(e) => setFiltroTipo(e.target.value as TipoAnotacion | "")}
-              aria-label="Filtrar por tipo"
+              slotProps={{ select: { displayEmpty: true, inputProps: { "aria-label": "Filtrar por tipo" } } }}
             >
-              <option value="">Todos los tipos</option>
+              <MenuItem value="">Todos los tipos</MenuItem>
               {Object.entries(ETIQUETAS_TIPO_ANOTACION).map(([valor, etiqueta]) => (
-                <option key={valor} value={valor}>
+                <MenuItem key={valor} value={valor}>
                   {etiqueta}
-                </option>
+                </MenuItem>
               ))}
-            </select>
-          </div>
+            </TextField>
+          </Stack>
 
-          <ul className="lista-anotaciones">
-            {lista.visibles.map((anotacion) =>
-              editandoId === anotacion.id ? (
-                <li key={anotacion.id} className="anotacion">
+          <Box component="ul" sx={{ m: 0, p: 0, listStyle: "none" }}>
+            {lista.visibles.map((anotacion) => (
+              <Box component="li" key={anotacion.id} sx={{ borderTop: 2, borderColor: "divider", py: 1.5 }}>
+                {editandoId === anotacion.id ? (
                   <FormularioAnotacion
                     inicial={datosDesdeAnotacion(anotacion)}
                     textoBoton="Guardar cambios"
                     onGuardar={(datos) => actualizar(anotacion.id, datos)}
                     onCancelar={() => setEditandoId(null)}
                   />
-                </li>
-              ) : (
-                <li key={anotacion.id} className="anotacion">
-                  <div className="anotacion-cabecera">
-                    <span className="insignia">{ETIQUETAS_TIPO_ANOTACION[anotacion.tipo]}</span>
-                    <span className="texto-suave">{formatearFecha(anotacion.fecha)}</span>
-                    <div className="anotacion-acciones">
-                      <button type="button" className="boton-link" onClick={() => setEditandoId(anotacion.id)}>
-                        Editar
-                      </button>
-                      <button type="button" className="boton-link peligro" onClick={() => eliminar(anotacion)}>
-                        Eliminar
-                      </button>
-                    </div>
-                  </div>
-                  <p className="texto-largo">
-                    {anotacion.detalle.length <= LARGO_RESUMEN || ampliadas.has(anotacion.id)
-                      ? anotacion.detalle
-                      : `${anotacion.detalle.slice(0, LARGO_RESUMEN).trimEnd()}…`}
-                    {anotacion.detalle.length > LARGO_RESUMEN && (
-                      <button type="button" className="boton-link boton-ampliar" onClick={() => alternarAmpliada(anotacion.id)}>
-                        {ampliadas.has(anotacion.id) ? "Ver menos" : "Ver más"}
-                      </button>
-                    )}
-                  </p>
-                </li>
-              ),
-            )}
-          </ul>
+                ) : (
+                  <>
+                    <Stack direction="row" sx={{ alignItems: "center", flexWrap: "wrap", gap: 1 }}>
+                      <Insignia>{ETIQUETAS_TIPO_ANOTACION[anotacion.tipo]}</Insignia>
+                      <Typography component="span" sx={{ color: "text.secondary" }}>
+                        {formatearFecha(anotacion.fecha)}
+                      </Typography>
+                      <Stack direction="row" sx={{ ml: "auto", gap: 0.5 }}>
+                        <Button size="small" onClick={() => setEditandoId(anotacion.id)}>
+                          Editar
+                        </Button>
+                        <Button size="small" color="error" onClick={() => eliminar(anotacion)}>
+                          Eliminar
+                        </Button>
+                      </Stack>
+                    </Stack>
+                    <Typography sx={{ mt: 0.75, whiteSpace: "pre-line" }}>
+                      {anotacion.detalle.length <= LARGO_RESUMEN || ampliadas.has(anotacion.id)
+                        ? anotacion.detalle
+                        : `${anotacion.detalle.slice(0, LARGO_RESUMEN).trimEnd()}…`}
+                      {anotacion.detalle.length > LARGO_RESUMEN && (
+                        <Button size="small" onClick={() => alternarAmpliada(anotacion.id)} sx={{ ml: 0.5, py: 0, minWidth: 0 }}>
+                          {ampliadas.has(anotacion.id) ? "Ver menos" : "Ver más"}
+                        </Button>
+                      )}
+                    </Typography>
+                  </>
+                )}
+              </Box>
+            ))}
+          </Box>
 
-          {filtradas.length === 0 && <p className="texto-suave">No hay anotaciones de ese tipo.</p>}
+          {filtradas.length === 0 && <Typography sx={{ color: "text.secondary" }}>No hay anotaciones de ese tipo.</Typography>}
 
           <BotonVerTodos lista={lista} femenino />
         </>

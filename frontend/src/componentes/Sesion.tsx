@@ -48,8 +48,8 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   );
 }
 
-// true si se está viendo la demo (solo lectura): sirve para ocultar lo que no tiene sentido ahí
-// (WhatsApp, descargas, Configuración). Igual, el que impide los cambios es el servidor.
+// true si se está viendo la demo (solo lectura). Los cambios los impide el servidor; en pantalla, lo que no se puede
+// usar lleva data-no-en-demo y muestra un aviso (ver Layout).
 export function useEsDemo() {
   return useSesion().usuario?.rol === "DEMO";
 }

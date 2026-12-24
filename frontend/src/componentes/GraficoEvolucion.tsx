@@ -1,4 +1,9 @@
 import { useState } from "react";
+import Box from "@mui/material/Box";
+import Card from "@mui/material/Card";
+import CardContent from "@mui/material/CardContent";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
 import type { Lado } from "../api/evaluaciones";
 import {
   ETIQUETAS_LADO,
@@ -98,116 +103,119 @@ export default function GraficoEvolucion({ datos }: { datos: DatosGrafico }) {
   }
 
   return (
-    <figure className="tarjeta grafico">
-      <figcaption>
-        <h3>
-          {nombre} <span className="texto-suave">({unidad})</span>
-        </h3>
-        {/* Solo la comparación entre la primera y la última evaluación; el resto se ve en el gráfico. */}
-        <dl className="grafico-metricas">
-          {series
-            .filter((serie) => serie.puntos.length > 1)
-            .map((serie) => {
-              const primero = serie.puntos[0];
-              const ultimo = serie.puntos[serie.puntos.length - 1];
-              return (
-                <div key={serie.lado ?? "unico"}>
-                  <dt>
+    <Card component="figure" sx={{ m: 0 }}>
+      <CardContent sx={{ p: 2, "&:last-child": { pb: 2 } }}>
+        <figcaption>
+          <Typography variant="h3" sx={{ fontSize: "1rem", fontWeight: 700, mb: 1 }}>
+            {nombre}{" "}
+            <Box component="span" sx={{ color: "text.secondary" }}>
+              ({unidad})
+            </Box>
+          </Typography>
+          {/* Solo la comparación entre la primera y la última evaluación; el resto se ve en el gráfico. */}
+          <Stack direction="row" sx={{ flexWrap: "wrap", gap: "0.25rem 1.5rem", mb: 1, fontSize: "0.9rem", color: "text.secondary" }}>
+            {series
+              .filter((serie) => serie.puntos.length > 1)
+              .map((serie) => {
+                const primero = serie.puntos[0];
+                const ultimo = serie.puntos[serie.puntos.length - 1];
+                return (
+                  <span key={serie.lado ?? "unico"}>
                     {serie.lado && <span className="muestra-serie" style={{ background: colorDeLado(serie.lado) }} />}
                     {serie.lado ? `${nombreSerie(serie.lado)} — ` : ""}
                     Del primer registro al último: <Variacion anterior={primero.valor} actual={ultimo.valor} unidad={unidad} />
-                  </dt>
-                </div>
-              );
-            })}
-        </dl>
-      </figcaption>
+                  </span>
+                );
+              })}
+          </Stack>
+        </figcaption>
 
-      <svg
-        className="grafico-svg"
-        viewBox={`0 0 ${ANCHO} ${ALTO}`}
-        role="img"
-        aria-label={`Evolución de ${nombre} en ${unidad}`}
-      >
-        {/* Grilla y eje Y */}
-        {y.marcas.map((marca) => (
-          <g key={marca}>
-            <line
-              className="grafico-grilla"
-              x1={MARGEN.izquierda}
-              x2={ANCHO - MARGEN.derecha}
-              y1={posY(marca)}
-              y2={posY(marca)}
-            />
-            <text className="grafico-eje" x={MARGEN.izquierda - 8} y={posY(marca) + 4} textAnchor="end">
-              {formatearNumero(marca)}
-            </text>
-          </g>
-        ))}
-
-        {/* Eje X: fecha de cada evaluación */}
-        {rotulosX.map((punto) => (
-          <text key={punto.evaluacionId} className="grafico-eje" x={posX(punto)} y={ALTO - 8} textAnchor="middle">
-            {formatearFecha(punto.fecha)}
-          </text>
-        ))}
-
-        {/* Líneas */}
-        {series.map((serie) =>
-          serie.puntos.length > 1 ? (
-            <polyline
-              key={serie.lado ?? "unico"}
-              className="grafico-linea"
-              stroke={colorDeLado(serie.lado)}
-              points={serie.puntos.map((p) => `${posX(p)},${posY(p.valor)}`).join(" ")}
-            />
-          ) : null,
-        )}
-
-        {/* Puntos: el círculo grande e invisible es el área que se toca o se señala con el mouse */}
-        {series.map((serie) =>
-          serie.puntos.map((punto) => (
-            <g key={`${serie.lado ?? "unico"}-${punto.evaluacionId}`}>
-              <circle
-                className="grafico-punto"
-                cx={posX(punto)}
-                cy={posY(punto.valor)}
-                r={RADIO_PUNTO}
-                fill={colorDeLado(serie.lado)}
+        <svg
+          className="grafico-svg"
+          viewBox={`0 0 ${ANCHO} ${ALTO}`}
+          role="img"
+          aria-label={`Evolución de ${nombre} en ${unidad}`}
+        >
+          {/* Grilla y eje Y */}
+          {y.marcas.map((marca) => (
+            <g key={marca}>
+              <line
+                className="grafico-grilla"
+                x1={MARGEN.izquierda}
+                x2={ANCHO - MARGEN.derecha}
+                y1={posY(marca)}
+                y2={posY(marca)}
               />
-              <circle
-                className="grafico-zona"
-                cx={posX(punto)}
-                cy={posY(punto.valor)}
-                r={RADIO_ZONA_MOUSE}
-                onClick={() => setTocado(tocado?.punto === punto ? null : { punto, lado: serie.lado })}
-              >
-                <title>{describirPunto(punto, serie.lado, unidad)}</title>
-              </circle>
+              <text className="grafico-eje" x={MARGEN.izquierda - 8} y={posY(marca) + 4} textAnchor="end">
+                {formatearNumero(marca)}
+              </text>
             </g>
-          )),
-        )}
-
-        {/* Rótulo del último valor */}
-        {rotulos.map((rotulo) => (
-          <text key={rotulo.lado ?? "unico"} className="grafico-rotulo" x={rotulo.x + RADIO_PUNTO + 6} y={rotulo.y + 4}>
-            {formatearNumero(rotulo.valor)}
-          </text>
-        ))}
-      </svg>
-
-      {tocado && <p className="grafico-detalle">{describirPunto(tocado.punto, tocado.lado, unidad)}</p>}
-
-      {series.length > 1 && (
-        <div className="grafico-leyenda">
-          {series.map((serie) => (
-            <span key={serie.lado ?? "unico"}>
-              <span className="muestra-serie" style={{ background: colorDeLado(serie.lado) }} />
-              {nombreSerie(serie.lado) || "Sin lado"}
-            </span>
           ))}
-        </div>
-      )}
-    </figure>
+  
+          {/* Eje X: fecha de cada evaluación */}
+          {rotulosX.map((punto) => (
+            <text key={punto.evaluacionId} className="grafico-eje" x={posX(punto)} y={ALTO - 8} textAnchor="middle">
+              {formatearFecha(punto.fecha)}
+            </text>
+          ))}
+  
+          {/* Líneas */}
+          {series.map((serie) =>
+            serie.puntos.length > 1 ? (
+              <polyline
+                key={serie.lado ?? "unico"}
+                className="grafico-linea"
+                stroke={colorDeLado(serie.lado)}
+                points={serie.puntos.map((p) => `${posX(p)},${posY(p.valor)}`).join(" ")}
+              />
+            ) : null,
+          )}
+  
+          {/* Puntos: el círculo grande e invisible es el área que se toca o se señala con el mouse */}
+          {series.map((serie) =>
+            serie.puntos.map((punto) => (
+              <g key={`${serie.lado ?? "unico"}-${punto.evaluacionId}`}>
+                <circle
+                  className="grafico-punto"
+                  cx={posX(punto)}
+                  cy={posY(punto.valor)}
+                  r={RADIO_PUNTO}
+                  fill={colorDeLado(serie.lado)}
+                />
+                <circle
+                  className="grafico-zona"
+                  cx={posX(punto)}
+                  cy={posY(punto.valor)}
+                  r={RADIO_ZONA_MOUSE}
+                  onClick={() => setTocado(tocado?.punto === punto ? null : { punto, lado: serie.lado })}
+                >
+                  <title>{describirPunto(punto, serie.lado, unidad)}</title>
+                </circle>
+              </g>
+            )),
+          )}
+  
+          {/* Rótulo del último valor */}
+          {rotulos.map((rotulo) => (
+            <text key={rotulo.lado ?? "unico"} className="grafico-rotulo" x={rotulo.x + RADIO_PUNTO + 6} y={rotulo.y + 4}>
+              {formatearNumero(rotulo.valor)}
+            </text>
+          ))}
+        </svg>
+
+        {tocado && <Typography sx={{ mt: 0.5, fontSize: "0.9rem" }}>{describirPunto(tocado.punto, tocado.lado, unidad)}</Typography>}
+
+        {series.length > 1 && (
+          <Stack direction="row" sx={{ gap: 2, mt: 0.5, fontSize: "0.85rem", color: "text.secondary" }}>
+            {series.map((serie) => (
+              <span key={serie.lado ?? "unico"}>
+                <span className="muestra-serie" style={{ background: colorDeLado(serie.lado) }} />
+                {nombreSerie(serie.lado) || "Sin lado"}
+              </span>
+            ))}
+          </Stack>
+        )}
+      </CardContent>
+    </Card>
   );
 }

@@ -1,5 +1,9 @@
 import { useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Typography from "@mui/material/Typography";
 import { alumnosApi } from "../api/alumnos";
 import { rutinasApi, type ModeloRutina, type TipoBloque } from "../api/rutinas";
 import Cargando from "../componentes/Cargando";
@@ -8,8 +12,10 @@ import { useCarga } from "../hooks/useCarga";
 import { formatearFechaHora } from "../utils/formato";
 import { ETIQUETAS_TIPO_BLOQUE, MODELOS_RUTINA } from "../utils/rutinas";
 import { useConfirmar } from "../componentes/Confirmar";
-import { Flecha } from "../componentes/Iconos";
+import AccionesFormulario from "../componentes/AccionesFormulario";
+import Volver from "../componentes/Volver";
 import GuardarEn from "../componentes/GuardarEn";
+import { nombreCompleto } from "../utils/alumnos";
 
 // Completar una rutina sobre la planilla PDF.
 // - Nueva (/rutinas/:alumnoId/nueva?tipo=…, o /rutinas/sin-alumno/nueva?tipo=…): parte de la plantilla del
@@ -116,61 +122,61 @@ export default function EditorRutina() {
   if (!datos) {
     return error ? (
       <>
-        <p className="mensaje-error">{error}</p>
-        <Link to="/rutinas">
-          <Flecha hacia="atras" />
-          Rutinas
-        </Link>
+        <Volver a="/rutinas">Rutinas</Volver>
+        <Alert severity="error">{error}</Alert>
       </>
     ) : (
       <Cargando />
     );
   }
 
-  const para = datos.alumno ? `${datos.alumno.apellido}, ${datos.alumno.nombre}` : "Sin alumno";
+  const para = datos.alumno ? `${nombreCompleto(datos.alumno)}` : "Sin alumno";
 
   return (
     <section>
-      <Link to={volverA} state={origen} className="volver">
-        <Flecha hacia="atras" />
+      <Volver a={volverA} state={origen}>
         {datos.alumno ? `Rutinas de ${para}` : "Rutinas"}
-      </Link>
+      </Volver>
 
-      <div className="pagina-encabezado">
-        <div>
-          <h1>{rutinaId ? "Rutina" : "Nueva rutina"}</h1>
-          <p className="texto-suave subtitulo">
-            {para} · {ETIQUETAS_TIPO_BLOQUE[datos.tipo]}
-            {baseId && " · A partir de una rutina anterior"}
-          </p>
-          {datos.alumnoEditoEn && (
-            <p className="texto-suave subtitulo">Última anotación del alumno: {formatearFechaHora(datos.alumnoEditoEn)}</p>
-          )}
-        </div>
-      </div>
+      <Box sx={{ mb: 2 }}>
+        <Typography variant="h1">{rutinaId ? "Rutina" : "Nueva rutina"}</Typography>
+        <Typography sx={{ color: "text.secondary" }}>
+          {para} · {ETIQUETAS_TIPO_BLOQUE[datos.tipo]}
+          {baseId && " · A partir de una rutina anterior"}
+        </Typography>
+        {datos.alumnoEditoEn && (
+          <Typography sx={{ color: "text.secondary" }}>Última anotación del alumno: {formatearFechaHora(datos.alumnoEditoEn)}</Typography>
+        )}
+      </Box>
 
-      <p className="texto-suave">
+      <Typography sx={{ color: "text.secondary", mb: 2 }}>
         Completá los campos de la planilla haciendo clic sobre ellos.
         <span className="solo-angosto"> Deslizá con el dedo para ver toda la hoja.</span>
-      </p>
+      </Typography>
 
       <PlanillaEditable ref={visor} datos={datos.pdf} />
 
-      {error && <p className="mensaje-error">{error}</p>}
-      <div className="acciones acciones-formulario acciones-planilla">
-        <button type="button" className="boton" onClick={guardar} disabled={guardando}>
-          {guardando ? "Guardando…" : rutinaId ? "Guardar cambios" : "Guardar rutina"}
-        </button>
-        <button type="button" className="boton-secundario" onClick={cancelar} disabled={guardando}>
-          Cancelar
-        </button>
-        {/* Queda entre Cancelar y Guardar rutina (el botón principal va siempre último). */}
-        {baseId && !rutinaId && (
-          <button type="button" className="boton-secundario" onClick={() => setGuardandoEn(true)} disabled={guardando}>
-            Guardar en…
-          </button>
-        )}
-      </div>
+      {error && (
+        <Alert severity="error" sx={{ mt: 2 }}>
+          {error}
+        </Alert>
+      )}
+      {/* Cancelar, "Guardar en…" (solo al partir de una rutina base) y el botón principal, último. */}
+      <Box sx={{ mt: 2 }}>
+        <AccionesFormulario>
+          <Button variant="outlined" onClick={cancelar} disabled={guardando}>
+            Cancelar
+          </Button>
+          {baseId && !rutinaId && (
+            <Button variant="outlined" onClick={() => setGuardandoEn(true)} disabled={guardando}>
+              Guardar en…
+            </Button>
+          )}
+          <Button variant="contained" onClick={guardar} disabled={guardando}>
+            {guardando ? "Guardando…" : rutinaId ? "Guardar cambios" : "Guardar rutina"}
+          </Button>
+        </AccionesFormulario>
+      </Box>
 
       {guardandoEn && (
         <GuardarEn

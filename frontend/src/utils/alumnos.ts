@@ -1,5 +1,10 @@
 import { formatearFecha } from "./formato";
 
+// Cómo se nombra a un alumno en toda la app: "Apellido, Nombre".
+export function nombreCompleto(alumno: { nombre: string; apellido: string }) {
+  return `${alumno.apellido}, ${alumno.nombre}`;
+}
+
 // Nombres para mostrar de cada campo (formulario e historial de cambios).
 export const ETIQUETAS_CAMPO: Record<string, string> = {
   nombre: "Nombre",

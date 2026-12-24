@@ -1,28 +1,56 @@
 import { useState, type ReactNode } from "react";
-import { Link, useParams } from "react-router";
+import { Link as RouterLink, useParams } from "react-router";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import Typography from "@mui/material/Typography";
 import { alumnosApi } from "../api/alumnos";
 import AnotacionesAlumno from "../componentes/AnotacionesAlumno";
 import AsistenciasFicha from "../componentes/AsistenciasFicha";
 import BotonVerTodos from "../componentes/BotonVerTodos";
 import Cargando from "../componentes/Cargando";
 import Desplegable from "../componentes/Desplegable";
+import EncabezadoPagina from "../componentes/EncabezadoPagina";
 import EvaluacionesAlumno from "../componentes/EvaluacionesAlumno";
 import PagosAlumno from "../componentes/PagosAlumno";
 import ResumenAlumno from "../componentes/ResumenAlumno";
 import RutinasFicha from "../componentes/RutinasFicha";
+import Volver from "../componentes/Volver";
 import { useCarga } from "../hooks/useCarga";
 import { useListaCorta } from "../hooks/useListaCorta";
-import { ETIQUETAS_CAMPO, formatearValorCambio } from "../utils/alumnos";
+import { ETIQUETAS_CAMPO, formatearValorCambio, nombreCompleto } from "../utils/alumnos";
 import { calcularEdad, formatearFecha, formatearFechaHora } from "../utils/formato";
 import { useConfirmar } from "../componentes/Confirmar";
-import { Flecha } from "../componentes/Iconos";
 
+// Un dato de la ficha: el título en el color del texto y el valor en gris (regla de toda la app).
 function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
   return (
-    <div className="dato">
-      <dt>{etiqueta}</dt>
-      <dd>{children || <span className="texto-suave">—</span>}</dd>
+    <div>
+      <Typography component="dt" sx={{ fontSize: "0.85rem", mb: "2px" }}>
+        {etiqueta}
+      </Typography>
+      <Typography component="dd" sx={{ m: 0, color: "text.secondary", whiteSpace: "pre-line" }}>
+        {children || "—"}
+      </Typography>
     </div>
+  );
+}
+
+// Datos en columnas que se acomodan al ancho; los textos largos, uno debajo del otro.
+function Datos({ children, textoLargo = false }: { children: ReactNode; textoLargo?: boolean }) {
+  return (
+    <Box
+      component="dl"
+      sx={{ display: "grid", gridTemplateColumns: textoLargo ? "1fr" : "repeat(auto-fit, minmax(13.75rem, 1fr))", gap: 2, m: 0 }}
+    >
+      {children}
+    </Box>
   );
 }
 
@@ -39,11 +67,10 @@ export default function AlumnoFicha() {
   if (!datos) {
     return error ? (
       <>
-        <p className="mensaje-error">{error}</p>
-        <Link to="/alumnos">
-          <Flecha hacia="atras" />
-          Volver a alumnos
-        </Link>
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+        <Volver a="/alumnos">Volver a alumnos</Volver>
       </>
     ) : (
       <Cargando />
@@ -79,31 +106,33 @@ export default function AlumnoFicha() {
 
   return (
     <section>
-      <Link to="/alumnos" className="volver">
-        <Flecha hacia="atras" />
-        Alumnos
-      </Link>
+      <Volver a="/alumnos">Alumnos</Volver>
 
-      <div className="pagina-encabezado">
-        <h1>
-          {alumno.apellido}, {alumno.nombre}
-        </h1>
-        <div className="acciones">
-          <Link to={`/alumnos/${alumno.id}/editar`} className="boton">
-            Editar
-          </Link>
-          <button type="button" className="boton-secundario" onClick={alternarEstado} disabled={procesando}>
-            {alumno.activo ? "Dar de baja" : "Reactivar"}
-          </button>
-        </div>
-      </div>
+      <EncabezadoPagina
+        titulo={
+          <>
+            {nombreCompleto(alumno)}
+          </>
+        }
+      >
+        <Button variant="contained" component={RouterLink} to={`/alumnos/${alumno.id}/editar`}>
+          Editar
+        </Button>
+        <Button variant="outlined" onClick={alternarEstado} disabled={procesando}>
+          {alumno.activo ? "Dar de baja" : "Reactivar"}
+        </Button>
+      </EncabezadoPagina>
 
-      {error && <p className="mensaje-error">{error}</p>}
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
 
       <ResumenAlumno alumno={alumno} />
 
       <Desplegable titulo="Datos personales">
-        <dl className="datos">
+        <Datos>
           <Dato etiqueta="DNI">{alumno.dni}</Dato>
           <Dato etiqueta="Fecha de nacimiento">
             {formatearFecha(alumno.fechaNacimiento)} ({calcularEdad(alumno.fechaNacimiento)} años)
@@ -114,16 +143,16 @@ export default function AlumnoFicha() {
           <Dato etiqueta="Alta en el sistema">{formatearFecha(alumno.creadoEn)}</Dato>
           <Dato etiqueta="Perfil">{alumno.perfil.nombre}</Dato>
           <Dato etiqueta="Detalle del perfil">{alumno.detallePerfil}</Dato>
-        </dl>
+        </Datos>
       </Desplegable>
 
       <Desplegable titulo="Antecedentes y salud">
-        <dl className="datos datos-texto">
+        <Datos textoLargo>
           <Dato etiqueta="Lesiones">{alumno.lesiones}</Dato>
           <Dato etiqueta="Molestias/contracturas">{alumno.molestias}</Dato>
           <Dato etiqueta="Actividad laboral">{alumno.actividadLaboral}</Dato>
           <Dato etiqueta="Otros datos">{alumno.otrosDatos}</Dato>
-        </dl>
+        </Datos>
       </Desplegable>
 
       <AnotacionesAlumno alumnoId={alumno.id} />
@@ -138,31 +167,31 @@ export default function AlumnoFicha() {
 
       <Desplegable titulo="Historial de cambios">
         {cambios.length === 0 ? (
-          <p className="texto-suave">Sin cambios registrados desde el alta.</p>
+          <Typography sx={{ color: "text.secondary" }}>Sin cambios registrados desde el alta.</Typography>
         ) : (
           <>
-            <div className="tabla-contenedor">
-              <table className="tabla">
-                <thead>
-                  <tr>
-                    <th>Fecha</th>
-                    <th>Campo</th>
-                    <th>Antes</th>
-                    <th>Después</th>
-                  </tr>
-                </thead>
-                <tbody>
+            <TableContainer>
+              <Table className="tabla">
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Fecha</TableCell>
+                    <TableCell>Campo</TableCell>
+                    <TableCell>Antes</TableCell>
+                    <TableCell>Después</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
                   {historial.visibles.map((cambio) => (
-                    <tr key={cambio.id}>
-                      <td className="sin-salto">{formatearFechaHora(cambio.fecha)}</td>
-                      <td>{ETIQUETAS_CAMPO[cambio.campo] ?? cambio.campo}</td>
-                      <td className="texto-largo">{formatearValorCambio(cambio.campo, cambio.valorAnterior)}</td>
-                      <td className="texto-largo">{formatearValorCambio(cambio.campo, cambio.valorNuevo)}</td>
-                    </tr>
+                    <TableRow key={cambio.id} hover>
+                      <TableCell className="sin-salto">{formatearFechaHora(cambio.fecha)}</TableCell>
+                      <TableCell>{ETIQUETAS_CAMPO[cambio.campo] ?? cambio.campo}</TableCell>
+                      <TableCell sx={{ whiteSpace: "pre-line" }}>{formatearValorCambio(cambio.campo, cambio.valorAnterior)}</TableCell>
+                      <TableCell sx={{ whiteSpace: "pre-line" }}>{formatearValorCambio(cambio.campo, cambio.valorNuevo)}</TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </TableBody>
+              </Table>
+            </TableContainer>
             <BotonVerTodos lista={historial} />
           </>
         )}

@@ -1,5 +1,14 @@
 import { useState } from "react";
-import { Link, useLocation } from "react-router";
+import { Link as RouterLink, useLocation } from "react-router";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Stack from "@mui/material/Stack";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
 import CompartirRutina from "./CompartirRutina";
 import { rutinasApi, type Rutina, type RutinaSuelta } from "../api/rutinas";
 import { formatearFecha } from "../utils/formato";
@@ -8,6 +17,11 @@ import { ETIQUETAS_TIPO_BLOQUE, linkRutinaWhatsApp, MODELOS_PARA_ALUMNO, MODELOS
 type Props =
   | { rutinas: Rutina[]; alumno: { nombre: string; telefono: string }; onEliminar?: (rutina: Rutina) => void }
   | { rutinas: RutinaSuelta[]; alumno: null; onEliminar?: (rutina: Rutina) => void }; // rutinas sin alumno
+
+// Texto en gris dentro de una celda (ej.: "—" cuando no hay dato).
+function Texto({ children }: { children: string }) {
+  return <Box component="span" sx={{ color: "text.secondary" }}>{children}</Box>;
+}
 
 // WhatsApp no deja adjuntar archivos desde un link: se descarga el PDF y se arrastra al chat que se abre.
 function descargar(url: string) {
@@ -25,74 +39,79 @@ export default function ListaRutinas({ rutinas, alumno, onEliminar }: Props) {
   const linkDe = (id: number) => (id in links ? links[id] : (rutinas.find((r) => r.id === id)?.linkAlumno ?? null));
 
   return (
-    <div className="tabla-contenedor">
-      <table className="tabla tabla-rutinas">
-        <thead>
-          <tr>
-            {!alumno && <th>Nombre</th>}
-            <th>Modelo</th>
-            <th>Deporte / objetivo</th>
-            <th>Desde</th>
-            <th>Hasta</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
+    <TableContainer>
+      <Table className="tabla tabla-rutinas">
+        <TableHead>
+          <TableRow>
+            {!alumno && <TableCell>Nombre</TableCell>}
+            <TableCell>Modelo</TableCell>
+            <TableCell>Deporte / objetivo</TableCell>
+            <TableCell>Desde</TableCell>
+            <TableCell>Hasta</TableCell>
+            <TableCell />
+          </TableRow>
+        </TableHead>
+        <TableBody>
           {rutinas.map((rutina) => (
-            <tr key={rutina.id}>
-              {!alumno && <td>{(rutina as RutinaSuelta).nombre ?? <span className="texto-suave">Sin nombre</span>}</td>}
-              <td className="sin-salto">{ETIQUETAS_TIPO_BLOQUE[rutina.tipo]}</td>
-              <td>{rutina.objetivo ?? <span className="texto-suave">—</span>}</td>
-              <td className="sin-salto">{formatearFecha(rutina.desde)}</td>
-              <td className="sin-salto">{formatearFecha(rutina.hasta)}</td>
-              <td className="acciones-rutina">
-                <Link to={`/rutinas/editar/${rutina.id}`} state={origen} className="boton-link">
-                  Abrir
-                </Link>
-                {/* La demo ve las planillas, pero no las descarga ni las manda (el servidor tampoco lo permite). */}
-                <a data-no-en-demo href={rutinasApi.urlDescarga(rutina.id)} className="boton-link">
-                  Descargar
-                </a>
-                {alumno && (
-                  <a
-                    data-no-en-demo
-                    href={linkRutinaWhatsApp(alumno)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="boton-link"
-                    title="Descarga el PDF y abre el chat. Arrastrá el archivo al chat para enviarlo."
-                    onClick={() => descargar(rutinasApi.urlDescarga(rutina.id))}
-                  >
-                    Enviar
-                  </a>
-                )}
-                {/* Las rutinas viejas usan una planilla que ya no se elige. La nueva queda, en principio, donde
-                    está la base (el mismo alumno o "Rutinas sin alumno"); en el editor, "Guardar en" la lleva a otro. */}
-                {MODELOS_RUTINA.some((modelo) => modelo === rutina.tipo) && (
-                  <Link
-                    to={`/rutinas/${rutina.alumnoId ?? "sin-alumno"}/nueva?tipo=${rutina.tipo}&base=${rutina.id}`}
-                    state={origen}
-                    className="boton-link"
-                  >
-                    Usar como base
-                  </Link>
-                )}
-                {/* Link para que el alumno la complete desde el celular (solo los modelos con vista por día). */}
-                {MODELOS_PARA_ALUMNO.includes(rutina.tipo) && (
-                  <button type="button" data-no-en-demo className="boton-link" onClick={() => setCompartiendo(rutina.id)}>
-                    Compartir
-                  </button>
-                )}
-                {onEliminar && (
-                  <button type="button" className="boton-link peligro" onClick={() => onEliminar(rutina)}>
-                    Eliminar
-                  </button>
-                )}
-              </td>
-            </tr>
+            <TableRow key={rutina.id} hover>
+              {!alumno && <TableCell>{(rutina as RutinaSuelta).nombre ?? <Texto>Sin nombre</Texto>}</TableCell>}
+              <TableCell className="sin-salto">{ETIQUETAS_TIPO_BLOQUE[rutina.tipo]}</TableCell>
+              <TableCell>{rutina.objetivo ?? <Texto>—</Texto>}</TableCell>
+              <TableCell className="sin-salto">{formatearFecha(rutina.desde)}</TableCell>
+              <TableCell className="sin-salto">{formatearFecha(rutina.hasta)}</TableCell>
+              <TableCell align="right">
+                {/* En una fila que puede bajar de renglón: sin esto, la tabla se ensanchaba y los últimos botones
+                    quedaban fuera de la sección. */}
+                <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: "flex-end", gap: 0.5, "& > *": { whiteSpace: "nowrap" } }}>
+                  <Button size="small" component={RouterLink} to={`/rutinas/editar/${rutina.id}`} state={origen}>
+                    Abrir
+                  </Button>
+                  {/* La demo ve las planillas, pero no las descarga ni las manda (el servidor tampoco lo permite). */}
+                  <Button size="small" data-no-en-demo href={rutinasApi.urlDescarga(rutina.id)}>
+                    Descargar
+                  </Button>
+                  {alumno && (
+                    <Button
+                      size="small"
+                      data-no-en-demo
+                      href={linkRutinaWhatsApp(alumno)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Descarga el PDF y abre el chat. Arrastrá el archivo al chat para enviarlo."
+                      onClick={() => descargar(rutinasApi.urlDescarga(rutina.id))}
+                    >
+                      Enviar
+                    </Button>
+                  )}
+                  {/* Las rutinas viejas usan una planilla que ya no se elige. La nueva queda, en principio, donde
+                      está la base (el mismo alumno o "Rutinas sin alumno"); en el editor, "Guardar en" la lleva a otro. */}
+                  {MODELOS_RUTINA.some((modelo) => modelo === rutina.tipo) && (
+                    <Button
+                      size="small"
+                      component={RouterLink}
+                      to={`/rutinas/${rutina.alumnoId ?? "sin-alumno"}/nueva?tipo=${rutina.tipo}&base=${rutina.id}`}
+                      state={origen}
+                    >
+                      Usar como base
+                    </Button>
+                  )}
+                  {/* Link para que el alumno la complete desde el celular (solo los modelos con vista por día). */}
+                  {MODELOS_PARA_ALUMNO.includes(rutina.tipo) && (
+                    <Button size="small" data-no-en-demo onClick={() => setCompartiendo(rutina.id)}>
+                      Compartir
+                    </Button>
+                  )}
+                  {onEliminar && (
+                    <Button size="small" color="error" onClick={() => onEliminar(rutina)}>
+                      Eliminar
+                    </Button>
+                  )}
+                </Stack>
+              </TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
       {compartiendo !== null && (
         <CompartirRutina
           rutinaId={compartiendo}
@@ -102,6 +121,6 @@ export default function ListaRutinas({ rutinas, alumno, onEliminar }: Props) {
           onCerrar={() => setCompartiendo(null)}
         />
       )}
-    </div>
+    </TableContainer>
   );
 }

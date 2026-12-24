@@ -1,24 +1,32 @@
 import { useState, type ReactNode } from "react";
-import { Link } from "react-router";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Divider from "@mui/material/Divider";
+import Stack from "@mui/material/Stack";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import Typography from "@mui/material/Typography";
 import { alumnosApi } from "../api/alumnos";
 import { pagosApi, type Pago } from "../api/pagos";
 import { useCarga } from "../hooks/useCarga";
 import { useListaCorta } from "../hooks/useListaCorta";
 import { formatearFecha, formatearMoneda } from "../utils/formato";
-import {
-  claseEstadoCuota,
-  ETIQUETAS_ESTADO_CUOTA,
-  ETIQUETAS_MEDIO,
-  linkWhatsApp,
-  requiereAviso,
-} from "../utils/pagos";
+import { ETIQUETAS_ESTADO_CUOTA, ETIQUETAS_MEDIO, linkWhatsApp, requiereAviso, tonoEstadoCuota } from "../utils/pagos";
 import BotonVerTodos from "./BotonVerTodos";
+import BotonWhatsApp from "./BotonWhatsApp";
 import Cargando from "./Cargando";
 import Desplegable from "./Desplegable";
+import EnlaceDiscreto from "./EnlaceDiscreto";
 import FormularioCorregirPago from "./FormularioCorregirPago";
 import FormularioPago from "./FormularioPago";
-import { Flecha, IconoMensaje } from "./Iconos";
+import Insignia from "./Insignia";
 import SelectorPlan from "./SelectorPlan";
+import Tarjeta from "./Tarjeta";
 import { useConfirmar } from "./Confirmar";
 
 interface Props {
@@ -28,8 +36,10 @@ interface Props {
 }
 
 function Contenedor({ enFicha, children }: { enFicha: boolean; children: ReactNode }) {
-  return enFicha ? <Desplegable titulo="Membresía">{children}</Desplegable> : <div className="tarjeta seccion">{children}</div>;
+  return enFicha ? <Desplegable titulo="Membresía">{children}</Desplegable> : <Tarjeta>{children}</Tarjeta>;
 }
+
+const GRIS = { color: "text.secondary" };
 
 // Membresía, estado de la cuota, deuda y pagos de un alumno.
 export default function PagosAlumno({ alumno, onCambio, enFicha = true }: Props) {
@@ -121,59 +131,57 @@ export default function PagosAlumno({ alumno, onCambio, enFicha = true }: Props)
 
   return (
     <Contenedor enFicha={enFicha}>
-      {error && <p className="mensaje-error">{error}</p>}
-
-      <div className="fila-plan">
-        <SelectorPlan alumnoId={alumno.id} planActual={plan} onCambio={planCambiado} conEtiqueta={!enFicha}>
-          <span className={claseEstadoCuota(situacion.estado)}>{ETIQUETAS_ESTADO_CUOTA[situacion.estado]}</span>
-        </SelectorPlan>
-        {enFicha && (
-          <Link to="/membresias" className="link-discreto">
-            Ir a Membresías<Flecha hacia="adelante" />
-          </Link>
-        )}
-      </div>
-
-      {requiereAviso(situacion.estado) && (
-        <div className="pago-estado">
-          <a
-            data-no-en-demo
-            className="boton-whatsapp"
-            href={linkWhatsApp({ ...alumno, ...situacion, cantidadAdeudadas: adeudadas.length })}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <IconoMensaje />
-            Comunicarse vía WhatsApp
-          </a>
-        </div>
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
       )}
 
+      <Stack direction="row" sx={{ alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 2 }}>
+        <SelectorPlan alumnoId={alumno.id} planActual={plan} onCambio={planCambiado} conEtiqueta={!enFicha}>
+          <Insignia tono={tonoEstadoCuota(situacion.estado)}>{ETIQUETAS_ESTADO_CUOTA[situacion.estado]}</Insignia>
+        </SelectorPlan>
+        {enFicha && <EnlaceDiscreto a="/membresias">Ir a Membresías</EnlaceDiscreto>}
+      </Stack>
+
+      {requiereAviso(situacion.estado) && (
+        <Box sx={{ mb: 1.5 }}>
+          <BotonWhatsApp href={linkWhatsApp({ ...alumno, ...situacion, cantidadAdeudadas: adeudadas.length })}>Comunicarse vía WhatsApp</BotonWhatsApp>
+        </Box>
+      )}
+
+      {/* La deuda en un recuadro rojo suave, con el detalle de cada cuota y "Anular deuda" a la derecha. */}
       {adeudadas.length > 0 && (
-        <div className="pago-saldo">
+        <Stack
+          direction="row"
+          sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, bgcolor: "var(--color-error-fondo)", borderRadius: 1, px: 1.5, py: 1, mb: 1.5 }}
+        >
           <div>
-            <p className="deuda-titulo">
+            <Typography sx={{ mb: 0.5 }}>
               Debe {adeudadas.length} {adeudadas.length === 1 ? "cuota" : "cuotas"}
               {situacion.precioCuotaAdeudada ? (
                 <>
                   : <strong>{formatearMoneda(situacion.deudaTotal)}</strong>
                 </>
               ) : (
-                <span className="texto-suave"> (la membresía no tiene precio definido)</span>
+                <Box component="span" sx={GRIS}>
+                  {" "}
+                  (la membresía no tiene precio definido)
+                </Box>
               )}
-            </p>
-            <ul className="lista-deuda">
+            </Typography>
+            <Box component="ul" sx={{ m: 0, pl: 2.25, fontSize: "0.9rem", ...GRIS }}>
               {adeudadas.map((periodo) => (
                 <li key={periodo.desde}>
                   Del {formatearFecha(periodo.desde)} al {formatearFecha(periodo.vence)}
                 </li>
               ))}
-            </ul>
+            </Box>
           </div>
-          <button type="button" className="boton-link peligro" onClick={anularDeuda}>
+          <Button size="small" color="error" onClick={anularDeuda} sx={{ ml: "auto" }}>
             Anular deuda
-          </button>
-        </div>
+          </Button>
+        </Stack>
       )}
 
       {registrando ? (
@@ -186,62 +194,64 @@ export default function PagosAlumno({ alumno, onCambio, enFicha = true }: Props)
           onCancelar={() => setRegistrando(false)}
         />
       ) : (
-        <button type="button" className="boton" onClick={() => setRegistrando(true)}>
-          Registrar pago
-        </button>
+        <Stack direction="row" sx={{ justifyContent: "flex-end" }}>
+          <Button variant="contained" onClick={() => setRegistrando(true)}>
+            Registrar pago
+          </Button>
+        </Stack>
       )}
 
-      <div className="separador" />
+      <Divider sx={{ borderBottomWidth: 2, my: 2 }} />
 
       {corrigiendo && (
         <FormularioCorregirPago key={corrigiendo.id} pago={corrigiendo} onGuardado={pagoCorregido} onCancelar={() => setCorrigiendo(null)} />
       )}
 
       {pagos.length === 0 ? (
-        <p className="texto-suave">Todavía no hay pagos registrados.</p>
+        <Typography sx={GRIS}>Todavía no hay pagos registrados.</Typography>
       ) : (
         <>
-          <div className="tabla-contenedor">
-            <table className="tabla">
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>Concepto</th>
-                  <th>Medio</th>
-                  <th className="numero">Importe</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
+          <TableContainer>
+            <Table className="tabla">
+              <TableHead>
+                <TableRow>
+                  <TableCell>Fecha</TableCell>
+                  <TableCell>Concepto</TableCell>
+                  <TableCell>Medio</TableCell>
+                  <TableCell className="numero">Importe</TableCell>
+                  <TableCell />
+                </TableRow>
+              </TableHead>
+              <TableBody>
                 {lista.visibles.map((pago) => (
-                  <tr key={pago.id}>
-                    <td className="sin-salto">{formatearFecha(pago.fecha)}</td>
-                    <td>
+                  <TableRow key={pago.id} hover>
+                    <TableCell className="sin-salto">{formatearFecha(pago.fecha)}</TableCell>
+                    <TableCell>
                       {pago.concepto}
                       {pago.cuota && (
-                        <span className="texto-suave">
+                        <Box component="span" sx={GRIS}>
                           {" "}
                           ({formatearFecha(pago.cuota.desde)} al {formatearFecha(pago.cuota.vence)})
-                        </span>
+                        </Box>
                       )}
-                    </td>
-                    <td>{ETIQUETAS_MEDIO[pago.medio]}</td>
-                    <td className="numero sin-salto">{formatearMoneda(pago.importe)}</td>
-                    <td className="sin-salto">
-                      <button type="button" className="boton-link" onClick={() => setCorrigiendo(pago)}>
+                    </TableCell>
+                    <TableCell>{ETIQUETAS_MEDIO[pago.medio]}</TableCell>
+                    <TableCell className="numero sin-salto">{formatearMoneda(pago.importe)}</TableCell>
+                    <TableCell className="sin-salto" align="right">
+                      <Button size="small" onClick={() => setCorrigiendo(pago)}>
                         Editar
-                      </button>
+                      </Button>
                       {sePuedeEliminar(pago) && (
-                        <button type="button" className="boton-link peligro" onClick={() => eliminarPago(pago)}>
+                        <Button size="small" color="error" onClick={() => eliminarPago(pago)}>
                           Eliminar
-                        </button>
+                        </Button>
                       )}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </TableBody>
+            </Table>
+          </TableContainer>
           <BotonVerTodos lista={lista} />
         </>
       )}

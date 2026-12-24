@@ -1,9 +1,13 @@
-import { Link } from "react-router";
+import { Link as RouterLink } from "react-router";
+import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
 import { rutinasApi } from "../api/rutinas";
 import { useCarga } from "../hooks/useCarga";
 import Desplegable from "./Desplegable";
+import EnlaceDiscreto from "./EnlaceDiscreto";
 import ListaRutinas from "./ListaRutinas";
-import { Flecha } from "./Iconos";
 
 // Cantidad de rutinas que se ven en la ficha (el resto, en la pantalla de Rutinas).
 const CANTIDAD_EN_FICHA = 4;
@@ -15,20 +19,21 @@ export default function RutinasFicha({ alumno }: { alumno: { id: number; nombre:
 
   return (
     <Desplegable titulo="Rutinas">
-      <div className="fila-plan">
-        <Link to={`/rutinas/${alumnoId}`} className="boton">
-          Nueva rutina
-        </Link>
+      {/* "Ver las N rutinas" a la izquierda solo si hay más de las que entran; el botón siempre a la derecha. */}
+      <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 1, mb: 1 }}>
         {rutinas && rutinas.length > CANTIDAD_EN_FICHA && (
-          <Link to={`/rutinas/${alumnoId}`} className="link-discreto">
-            Ver las {rutinas.length} rutinas<Flecha hacia="adelante" />
-          </Link>
+          <Stack sx={{ mr: "auto" }}>
+            <EnlaceDiscreto a={`/rutinas/${alumnoId}`}>Ver las {rutinas.length} rutinas</EnlaceDiscreto>
+          </Stack>
         )}
-      </div>
-      {error && <p className="mensaje-error">{error}</p>}
+        <Button variant="contained" component={RouterLink} to={`/rutinas/${alumnoId}?nueva=1`}>
+          Nueva rutina
+        </Button>
+      </Stack>
+      {error && <Alert severity="error">{error}</Alert>}
       {rutinas &&
         (rutinas.length === 0 ? (
-          <p className="texto-suave">Todavía no tiene rutinas.</p>
+          <Typography sx={{ color: "text.secondary" }}>Todavía no tiene rutinas.</Typography>
         ) : (
           <ListaRutinas rutinas={rutinas.slice(0, CANTIDAD_EN_FICHA)} alumno={alumno} />
         ))}

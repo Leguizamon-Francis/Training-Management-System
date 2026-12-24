@@ -1,11 +1,23 @@
-import { Link } from "react-router";
+import { Link as RouterLink } from "react-router";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Link from "@mui/material/Link";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import Typography from "@mui/material/Typography";
 import { pagosApi } from "../api/pagos";
 import { useCarga } from "../hooks/useCarga";
 import { useListaCorta } from "../hooks/useListaCorta";
 import { formatearFecha, formatearMoneda } from "../utils/formato";
 import { ETIQUETAS_MEDIO } from "../utils/pagos";
 import BotonVerTodos from "./BotonVerTodos";
-import { Flecha } from "./Iconos";
+import EnlaceDiscreto from "./EnlaceDiscreto";
+import Tarjeta from "./Tarjeta";
+import { nombreCompleto } from "../utils/alumnos";
 
 // Lista "Últimos ingresos" de la pantalla Membresías: los 20 pagos más recientes de todos los alumnos
 // (el resto, en Historial de ingresos).
@@ -14,52 +26,53 @@ export default function UltimosIngresos() {
   const lista = useListaCorta(pagos ?? [], 3);
 
   return (
-    <div className="tarjeta seccion ultimos-ingresos">
-      <h2>Últimos ingresos</h2>
-      {error && <p className="mensaje-error">{error}</p>}
+    <Tarjeta titulo="Últimos ingresos" sx={{ mt: 3 }}>
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
       {pagos &&
         (pagos.length === 0 ? (
-          <p className="texto-suave">Todavía no hay pagos registrados.</p>
+          <Typography sx={{ color: "text.secondary" }}>Todavía no hay pagos registrados.</Typography>
         ) : (
           <>
-            <div className="tabla-contenedor">
-              <table className="tabla">
-                <thead>
-                  <tr>
-                    <th>Fecha</th>
-                    <th>Alumno</th>
-                    <th>Concepto</th>
-                    <th>Medio</th>
-                    <th className="numero">Importe</th>
-                  </tr>
-                </thead>
-                <tbody>
+            <TableContainer>
+              <Table className="tabla">
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Fecha</TableCell>
+                    <TableCell>Alumno</TableCell>
+                    <TableCell>Concepto</TableCell>
+                    <TableCell>Medio</TableCell>
+                    <TableCell className="numero">Importe</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
                   {lista.visibles.map((pago) => (
-                    <tr key={pago.id}>
-                      <td className="sin-salto">{formatearFecha(pago.fecha)}</td>
-                      <td>
-                        <Link to={`/membresias/alumnos/${pago.alumno.id}`} className="enlace-fila">
-                          {pago.alumno.apellido}, {pago.alumno.nombre}
+                    <TableRow key={pago.id} hover>
+                      <TableCell className="sin-salto">{formatearFecha(pago.fecha)}</TableCell>
+                      <TableCell>
+                        <Link component={RouterLink} to={`/membresias/alumnos/${pago.alumno.id}`} className="enlace-fila">
+                          {nombreCompleto(pago.alumno)}
                         </Link>
-                      </td>
-                      <td>{pago.concepto}</td>
-                      <td>{ETIQUETAS_MEDIO[pago.medio]}</td>
-                      <td className="numero sin-salto">{formatearMoneda(pago.importe)}</td>
-                    </tr>
+                      </TableCell>
+                      <TableCell>{pago.concepto}</TableCell>
+                      <TableCell>{ETIQUETAS_MEDIO[pago.medio]}</TableCell>
+                      <TableCell className="numero sin-salto">{formatearMoneda(pago.importe)}</TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </TableBody>
+              </Table>
+            </TableContainer>
             <BotonVerTodos lista={lista} />
             {lista.abierta && (
-              <p className="nota">
-                <Link to="/membresias/ingresos" className="link-discreto">
-                  Ver el historial completo en Historial de ingresos<Flecha hacia="adelante" />
-                </Link>
-              </p>
+              <Box sx={{ mt: 1.5 }}>
+                <EnlaceDiscreto a="/membresias/ingresos">Ver el historial completo en Historial de ingresos</EnlaceDiscreto>
+              </Box>
             )}
           </>
         ))}
-    </div>
+    </Tarjeta>
   );
 }

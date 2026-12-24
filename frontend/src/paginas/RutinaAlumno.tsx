@@ -1,5 +1,19 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useParams } from "react-router";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Card from "@mui/material/Card";
+import CardContent from "@mui/material/CardContent";
+import Checkbox from "@mui/material/Checkbox";
+import Chip from "@mui/material/Chip";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import LinearProgress from "@mui/material/LinearProgress";
+import MenuItem from "@mui/material/MenuItem";
+import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
+import type { SxProps, Theme } from "@mui/material/styles";
 import { ErrorApi } from "../api/cliente";
 import { rutinaAlumnoApi, type ClaveSemana, type DiaModelo3, type EjercicioModelo3, type EjercicioPlanilla } from "../api/rutinaAlumno";
 import Cargando from "../componentes/Cargando";
@@ -101,30 +115,35 @@ export default function RutinaAlumno() {
     };
   }, [guardar]);
 
+  // Ancho de lectura cómodo en el celular, y en la compu no se estira de más.
+  const marco = { maxWidth: "42rem", mx: "auto", px: 2, pt: 2, pb: 6 };
+
   if (!datos) {
     return (
-      <main className="rutina-alumno">
+      <Box component="main" sx={marco}>
         <Encabezado />
-        {error ? <p className="mensaje-error">{error}</p> : <Cargando />}
-      </main>
+        <Box sx={{ mt: 2 }}>{error ? <Alert severity="error">{error}</Alert> : <Cargando />}</Box>
+      </Box>
     );
   }
 
   const v = (campo: string) => valores[campo] ?? "";
   const indicador = (
-    <p className={`indicador-guardado estado-${estado}`} role="status">
+    <Typography role="status" sx={{ fontSize: "0.85rem", textAlign: "right", color: COLOR_ESTADO[estado] }}>
       {TEXTO_ESTADO[estado]}
-    </p>
+    </Typography>
   );
 
   return (
-    <main className="rutina-alumno">
+    <Box component="main" sx={marco}>
       <Encabezado />
-      <h1>{datos.nombre ? `Rutina de ${datos.nombre}` : "Rutina"}</h1>
-      <p className="texto-suave">
+      <Typography variant="h1" sx={{ mt: 1.5, mb: 0.5 }}>
+        {datos.nombre ? `Rutina de ${datos.nombre}` : "Rutina"}
+      </Typography>
+      <Typography sx={{ color: "text.secondary" }}>
         {datos.deporte && `${datos.deporte} · `}
         Del {formatearFecha(datos.desde)} al {formatearFecha(datos.hasta)}
-      </p>
+      </Typography>
       {datos.modelo === "MODELO_RUTINA_3" ? (
         <VistaModelo3
           dias={datos.dias}
@@ -138,7 +157,78 @@ export default function RutinaAlumno() {
       ) : (
         <VistaPlanilla6Semanas dias={datos.dias} v={v} cambiar={cambiar} indicador={indicador} />
       )}
-    </main>
+    </Box>
+  );
+}
+
+const COLOR_ESTADO: Record<Estado, string> = {
+  guardado: "success.main",
+  pendiente: "text.secondary",
+  guardando: "text.secondary",
+  error: "warning.main",
+  cortado: "error.main",
+};
+
+function Encabezado() {
+  return (
+    <Stack component="header" direction="row" spacing={1} sx={{ alignItems: "center", fontWeight: 700 }}>
+      <Logo />
+      <span>DV Training</span>
+    </Stack>
+  );
+}
+
+// Día, semana y estado del guardado quedan a la vista al deslizar.
+function Barra({ children }: { children: ReactNode }) {
+  return (
+    <Box
+      sx={{
+        position: "sticky",
+        top: 0,
+        zIndex: 5,
+        mx: -2,
+        my: 2,
+        px: 2,
+        pt: 1.5,
+        pb: 1,
+        bgcolor: "background.default",
+        borderBottom: 2,
+        borderColor: "divider",
+      }}
+    >
+      {children}
+    </Box>
+  );
+}
+
+// Fila de chips que se desliza de costado si no entran todos (en el celular, los días).
+function FilaChips({ ayuda, children }: { ayuda: string; children: ReactNode }) {
+  return (
+    <Stack direction="row" role="group" aria-label={ayuda} sx={{ gap: 1, overflowX: "auto", pb: 1 }}>
+      {children}
+    </Stack>
+  );
+}
+
+function ChipElegible({ texto, elegido, onClick }: { texto: string; elegido: boolean; onClick: () => void }) {
+  return (
+    <Chip
+      label={texto}
+      color={elegido ? "primary" : "default"}
+      variant={elegido ? "filled" : "outlined"}
+      aria-pressed={elegido}
+      onClick={onClick}
+      sx={{
+        flex: "0 0 auto",
+        height: "auto",
+        py: "0.45rem",
+        fontSize: "1rem",
+        border: 2,
+        borderColor: elegido ? "primary.main" : "divider",
+        bgcolor: elegido ? undefined : "background.paper",
+        "& .MuiChip-label": { px: "0.85rem" },
+      }}
+    />
   );
 }
 
@@ -153,37 +243,51 @@ interface PropsChipsDia {
 function ChipsDia({ titulos, conEjercicios, dia, elegir }: PropsChipsDia) {
   const ninguno = !conEjercicios.some(Boolean);
   return (
-    <div className="selector-chips" role="group" aria-label="Día">
+    <FilaChips ayuda="Día">
       {titulos.map((titulo, i) =>
-        conEjercicios[i] || ninguno ? (
-          <button key={i} type="button" className={dia === i ? "chip chip-activo" : "chip"} aria-pressed={dia === i} onClick={() => elegir(i)}>
-            {titulo.replace("Dia", "Día")}
-          </button>
-        ) : null,
+        conEjercicios[i] || ninguno ? <ChipElegible key={i} texto={titulo.replace("Dia", "Día")} elegido={dia === i} onClick={() => elegir(i)} /> : null,
       )}
-    </div>
+    </FilaChips>
   );
 }
 
 function ChipsSemana({ cantidad, semana, elegir }: { cantidad: number; semana: number | null; elegir: (semana: number) => void }) {
   return (
-    <div className="selector-chips" role="group" aria-label="Semana">
+    <FilaChips ayuda="Semana">
       {Array.from({ length: cantidad }, (_, s) => (
-        <button key={s} type="button" className={semana === s ? "chip chip-activo" : "chip"} aria-pressed={semana === s} onClick={() => elegir(s)}>
-          Semana {s + 1}
-        </button>
+        <ChipElegible key={s} texto={`Semana ${s + 1}`} elegido={semana === s} onClick={() => elegir(s)} />
       ))}
-    </div>
+    </FilaChips>
   );
 }
 
 function BotonVacios({ cantidad, abierto, cambiar }: { cantidad: number; abierto: boolean; cambiar: () => void }) {
   if (cantidad === 0) return null;
   return (
-    <button type="button" className="boton-secundario boton-ancho" onClick={cambiar}>
+    <Button variant="outlined" fullWidth onClick={cambiar}>
       {abierto ? "Ocultar ejercicios vacíos" : `Mostrar ejercicios vacíos (${cantidad})`}
-    </button>
+    </Button>
   );
+}
+
+function Aviso({ children }: { children: ReactNode }) {
+  return <Typography sx={{ color: "text.secondary", mb: 2 }}>{children}</Typography>;
+}
+
+// Tarjeta de un ejercicio; con "Completado" tildado, el borde en verde.
+function TarjetaEjercicio({ hecho = false, children }: { hecho?: boolean; children: ReactNode }) {
+  return (
+    <Card sx={[{ mb: 2 }, hecho && { borderColor: "success.main" }]}>
+      <CardContent sx={{ p: 2, "&:last-child": { pb: 2 } }}>
+        <Stack spacing={1.5}>{children}</Stack>
+      </CardContent>
+    </Card>
+  );
+}
+
+// Campos de a dos o de a tres en un renglón (también en el celular: son datos cortos).
+function Columnas({ cantidad, children }: { cantidad: number; children: ReactNode }) {
+  return <Box sx={{ display: "grid", gridTemplateColumns: `repeat(${cantidad}, minmax(0, 1fr))`, gap: 1 }}>{children}</Box>;
 }
 
 interface PropsVista {
@@ -209,7 +313,7 @@ function VistaPlanilla6Semanas({ dias, v, cambiar, indicador }: PropsVista & { d
 
   return (
     <>
-      <div className="rutina-alumno-barra">
+      <Barra>
         <ChipsDia
           titulos={dias.map((d) => d.titulo)}
           conEjercicios={dias.map((d) => d.ejercicios.some((e) => v(e.ejercicio).trim()))}
@@ -218,15 +322,15 @@ function VistaPlanilla6Semanas({ dias, v, cambiar, indicador }: PropsVista & { d
         />
         {dia !== null && <ChipsSemana cantidad={cantidadSemanas} semana={semana} elegir={setSemana} />}
         {indicador}
-      </div>
+      </Barra>
 
       {dia === null ? (
-        <p className="texto-suave">Elegí el día.</p>
+        <Aviso>Elegí el día.</Aviso>
       ) : semana === null ? (
-        <p className="texto-suave">Elegí la semana.</p>
+        <Aviso>Elegí la semana.</Aviso>
       ) : (
         <>
-          {llenos.length === 0 && <p className="texto-suave">Este día todavía no tiene ejercicios en esta semana.</p>}
+          {llenos.length === 0 && <Aviso>Este día todavía no tiene ejercicios en esta semana.</Aviso>}
           {(verVacios ? ejercicios : llenos).map((e) => (
             <Ejercicio key={e.ejercicio} ejercicio={e} semana={semana} v={v} cambiar={cambiar} />
           ))}
@@ -234,15 +338,6 @@ function VistaPlanilla6Semanas({ dias, v, cambiar, indicador }: PropsVista & { d
         </>
       )}
     </>
-  );
-}
-
-function Encabezado() {
-  return (
-    <header className="rutina-alumno-marca">
-      <Logo />
-      <span>DV Training</span>
-    </header>
   );
 }
 
@@ -256,44 +351,45 @@ interface PropsEjercicio {
 function Ejercicio({ ejercicio: e, semana, v, cambiar }: PropsEjercicio) {
   const campos = e.semanas[semana];
   const texto = (campo: string, etiqueta: string, varias = false) => (
-    <label className="campo">
-      {etiqueta}
-      {varias ? (
-        <TextoQueCrece valor={v(campo)} cambiar={(valor) => cambiar(campo, valor)} />
-      ) : (
-        <TextoQueCrece valor={v(campo)} cambiar={(valor) => cambiar(campo, valor)} unRenglon />
-      )}
-    </label>
+    <TextoQueCrece etiqueta={etiqueta} valor={v(campo)} cambiar={(valor) => cambiar(campo, valor)} unRenglon={!varias} />
   );
 
   return (
-    <article className="tarjeta ejercicio-alumno">
-      <div className="ejercicio-alumno-titulo">
+    <TarjetaEjercicio>
+      <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
         <TextoQueCrece
-          className="ejercicio-alumno-numero"
           valor={v(e.numero)}
           cambiar={(valor) => cambiar(e.numero, valor)}
-          etiqueta="Número"
+          ayuda="Número"
           placeholder="N°"
           unRenglon
+          sx={{ ...ESTILO_COMPACTO, flex: "0 0 3.25rem" }}
         />
-        <TextoQueCrece valor={v(e.ejercicio)} cambiar={(valor) => cambiar(e.ejercicio, valor)} etiqueta="Ejercicio" placeholder="Ejercicio" unRenglon />
-      </div>
+        <TextoQueCrece
+          valor={v(e.ejercicio)}
+          cambiar={(valor) => cambiar(e.ejercicio, valor)}
+          ayuda="Ejercicio"
+          placeholder="Ejercicio"
+          unRenglon
+          sx={ESTILO_TITULO}
+        />
+      </Stack>
       <VideoEjercicio link={v(e.video)} ejercicio={v(e.ejercicio)} />
 
       {texto(e.notas, "Notas", true)}
-      <div className="ejercicio-alumno-dos">
+      <Columnas cantidad={2}>
         {texto(e.descanso, "Descanso")}
         {texto(e.rm, "RM anteriores")}
-      </div>
+      </Columnas>
 
-      <table className="series-alumno">
+      {/* Dos renglones por ejercicio, como en la planilla: una columna por dato. */}
+      <Box component="table" sx={{ width: "100%", tableLayout: "fixed", borderCollapse: "separate", borderSpacing: "0.3rem", mx: "-0.3rem !important" }}>
         <thead>
           <tr>
             {COLUMNAS.map((c) => (
-              <th key={c.clave} scope="col">
+              <Box component="th" key={c.clave} scope="col" sx={{ fontSize: "0.8rem", color: "text.secondary", textAlign: "center", fontWeight: 700 }}>
                 {c.titulo}
-              </th>
+              </Box>
             ))}
           </tr>
         </thead>
@@ -303,24 +399,25 @@ function Ejercicio({ ejercicio: e, semana, v, cambiar }: PropsEjercicio) {
               {COLUMNAS.map((c) => {
                 const campo = campos[c.clave][renglon];
                 return (
-                  <td key={c.clave}>
+                  <Box component="td" key={c.clave} sx={{ verticalAlign: "top" }}>
                     <TextoQueCrece
                       valor={v(campo)}
                       cambiar={(valor) => cambiar(campo, valor)}
-                      etiqueta={`${c.titulo}, renglón ${renglon + 1}`}
+                      ayuda={`${c.titulo}, renglón ${renglon + 1}`}
                       unRenglon
+                      sx={ESTILO_COMPACTO}
                     />
-                  </td>
+                  </Box>
                 );
               })}
             </tr>
           ))}
         </tbody>
-      </table>
+      </Box>
 
       {texto(campos.anotaciones[0], "Anotaciones", true)}
       {texto(campos.correcciones[0], "Correcciones", true)}
-    </article>
+    </TarjetaEjercicio>
   );
 }
 
@@ -349,7 +446,7 @@ function VistaModelo3({ dias, bloques, marcado, v, calculado, cambiar, indicador
 
   return (
     <>
-      <div className="rutina-alumno-barra">
+      <Barra>
         <ChipsDia
           titulos={dias.map((d) => d.titulo)}
           conEjercicios={dias.map((d) => d.ejercicios.some((e) => v(e.ejercicio).trim()))}
@@ -358,16 +455,16 @@ function VistaModelo3({ dias, bloques, marcado, v, calculado, cambiar, indicador
         />
         {actual && <ChipsSemana cantidad={cantidadSemanas} semana={semana} elegir={setSemana} />}
         {indicador}
-      </div>
+      </Barra>
 
       {!actual ? (
-        <p className="texto-suave">Elegí el día.</p>
+        <Aviso>Elegí el día.</Aviso>
       ) : semana === null ? (
-        <p className="texto-suave">Elegí la semana.</p>
+        <Aviso>Elegí la semana.</Aviso>
       ) : (
         <>
           <TotalesDia dia={actual} ultimaSemana={cantidadSemanas} calculado={calculado} />
-          {llenos.length === 0 && <p className="texto-suave">Este día todavía no tiene ejercicios en esta semana.</p>}
+          {llenos.length === 0 && <Aviso>Este día todavía no tiene ejercicios en esta semana.</Aviso>}
           {(verVacios ? ejercicios : llenos).map((e) => (
             <EjercicioDia
               key={e.ejercicio}
@@ -396,22 +493,32 @@ function TotalesDia({ dia, ultimaSemana, calculado }: { dia: DiaModelo3; ultimaS
     { titulo: `Series (sem. ${ultimaSemana})`, valor: calculado(dia.totales.series) },
     { titulo: `Volumen sem. ${ultimaSemana} (kg)`, valor: calculado(dia.totales.volumen) },
   ];
+  const total = (titulo: string, valor: string, extra?: ReactNode) => (
+    <Card key={titulo}>
+      <CardContent sx={{ py: "0.6rem", px: "0.75rem", "&:last-child": { pb: "0.6rem" } }}>
+        <Typography sx={{ fontSize: "0.85rem", color: "text.secondary" }}>{titulo}</Typography>
+        {/* Números muy largos bajan de renglón en vez de salirse. */}
+        <Typography component="strong" sx={{ display: "block", fontSize: "clamp(1.05rem, 5vw, 1.3rem)", fontWeight: 700, overflowWrap: "anywhere" }}>
+          {valor}
+        </Typography>
+        {extra}
+      </CardContent>
+    </Card>
+  );
   return (
-    <section className="totales-alumno" aria-label="Totales del día">
-      {totales.map((total) => (
-        <div key={total.titulo} className="tarjeta total-alumno">
-          <span>{total.titulo}</span>
-          <strong>{total.valor || "0"}</strong>
-        </div>
-      ))}
-      <div className="tarjeta total-alumno">
-        <span>Progreso</span>
-        <strong>{progreso} %</strong>
-        <div className="barra-progreso-alumno" role="progressbar" aria-valuenow={progreso} aria-valuemin={0} aria-valuemax={100} aria-label="Progreso del día">
-          <div style={{ width: `${progreso}%` }} />
-        </div>
-      </div>
-    </section>
+    <Box component="section" aria-label="Totales del día" sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 1, mb: 2 }}>
+      {totales.map((t) => total(t.titulo, t.valor || "0"))}
+      {total(
+        "Progreso",
+        `${progreso} %`,
+        <LinearProgress
+          variant="determinate"
+          value={progreso}
+          aria-label="Progreso del día"
+          sx={{ mt: 0.5, height: "0.5rem", borderRadius: 999, bgcolor: "divider", "@media (prefers-reduced-motion: reduce)": { "& .MuiLinearProgress-bar": { transition: "none" } } }}
+        />,
+      )}
+    </Box>
   );
 }
 
@@ -429,97 +536,109 @@ interface PropsEjercicioDia {
 function EjercicioDia({ ejercicio: e, semana, ultimaSemana, bloques, marcado, v, calculado, cambiar }: PropsEjercicioDia) {
   const campos = e.semanas[semana];
   const texto = (campo: string, etiqueta: string, varias = false) => (
-    <label className="campo">
-      {etiqueta}
-      {varias ? (
-        <TextoQueCrece valor={v(campo)} cambiar={(valor) => cambiar(campo, valor)} />
-      ) : (
-        <TextoQueCrece valor={v(campo)} cambiar={(valor) => cambiar(campo, valor)} unRenglon />
-      )}
-    </label>
+    <TextoQueCrece etiqueta={etiqueta} valor={v(campo)} cambiar={(valor) => cambiar(campo, valor)} unRenglon={!varias} />
   );
   const hecho = v(e.completado) === marcado;
+  const bloque = v(e.bloque);
 
   return (
-    <article className={hecho ? "tarjeta ejercicio-alumno ejercicio-hecho" : "tarjeta ejercicio-alumno"}>
-      <div className="ejercicio-alumno-titulo">
-        <TextoQueCrece valor={v(e.ejercicio)} cambiar={(valor) => cambiar(e.ejercicio, valor)} etiqueta="Ejercicio" placeholder="Ejercicio" unRenglon />
-      </div>
+    <TarjetaEjercicio hecho={hecho}>
+      <TextoQueCrece
+        valor={v(e.ejercicio)}
+        cambiar={(valor) => cambiar(e.ejercicio, valor)}
+        ayuda="Ejercicio"
+        placeholder="Ejercicio"
+        unRenglon
+        sx={ESTILO_TITULO}
+      />
       <VideoEjercicio link={v(e.video)} ejercicio={v(e.ejercicio)} />
-      <label className="completado-alumno">
-        <input type="checkbox" checked={hecho} onChange={(ev) => cambiar(e.completado, ev.target.checked ? marcado : "")} />
-        Completado
-      </label>
+      <FormControlLabel
+        control={<Checkbox checked={hecho} onChange={(ev) => cambiar(e.completado, ev.target.checked ? marcado : "")} />}
+        label="Completado"
+        sx={{ "& .MuiFormControlLabel-label": { fontWeight: 700 }, "& .MuiSvgIcon-root": { fontSize: "1.75rem" } }}
+      />
 
-      <label className="campo">
-        Bloque
-        <select value={v(e.bloque)} onChange={(ev) => cambiar(e.bloque, ev.target.value)}>
-          {!bloques.includes(v(e.bloque)) && <option value="">Elegí el bloque</option>}
-          {bloques.map((bloque) => (
-            <option key={bloque}>{bloque}</option>
-          ))}
-        </select>
-      </label>
-      <div className="ejercicio-alumno-tres">
+      <TextField
+        select
+        label="Bloque"
+        value={bloques.includes(bloque) ? bloque : ""}
+        onChange={(ev) => cambiar(e.bloque, ev.target.value)}
+        slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+      >
+        {!bloques.includes(bloque) && (
+          <MenuItem value="">
+            <Box component="span" sx={{ color: "text.secondary" }}>
+              Elegí el bloque
+            </Box>
+          </MenuItem>
+        )}
+        {bloques.map((b) => (
+          <MenuItem key={b} value={b}>
+            {b}
+          </MenuItem>
+        ))}
+      </TextField>
+      <Columnas cantidad={3}>
         {texto(campos.series, "Series")}
         {texto(campos.repeticiones, "Reps")}
         {texto(campos.peso, "Peso (kg)")}
-      </div>
-      <p className="volumen-alumno">
-        Volumen (semana {ultimaSemana}): <output>{calculado(e.volumen) ? `${calculado(e.volumen)} kg` : "-"}</output>
-      </p>
-      <div className="ejercicio-alumno-dos">
+      </Columnas>
+      <Typography sx={{ color: "text.secondary", overflowWrap: "anywhere" }}>
+        Volumen (semana {ultimaSemana}):{" "}
+        <Box component="output" sx={{ color: "text.primary", fontWeight: 700 }}>
+          {calculado(e.volumen) ? `${calculado(e.volumen)} kg` : "-"}
+        </Box>
+      </Typography>
+      <Columnas cantidad={2}>
         {texto(e.descanso, "Descanso", true)}
         {texto(e.intensidad, "Intensidad", true)}
-      </div>
+      </Columnas>
       {texto(e.info, "Info del ejercicio", true)}
-    </article>
+    </TarjetaEjercicio>
   );
 }
 
-// Cuadro de texto que crece con lo escrito: en el celular se lee todo sin deslizar adentro del cuadro.
+// Nombre del ejercicio: más grande, como título de la tarjeta.
+const ESTILO_TITULO = { flex: 1, "& textarea": { fontSize: "1.1rem", fontWeight: 700, color: "text.primary" } };
+
+// Casilleros chicos (número y series de la planilla): poco margen adentro y el texto centrado.
+const ESTILO_COMPACTO = { "& .MuiInputBase-root": { px: "0.2rem", py: "0.5rem" }, "& textarea": { textAlign: "center" } };
+
+// Cuadro de texto que crece con lo escrito: en el celular se lee todo sin deslizar adentro del cuadro (MUI ajusta el
+// alto al escribir y cuando cambia el ancho, por ejemplo al girar el teléfono).
 // Con `unRenglon` (campos de una línea en la planilla) el texto solo se acomoda en varios renglones para que se vea
 // entero: Enter no agrega saltos de línea y los que lleguen al pegar se cambian por espacios.
+// etiqueta: título visible del campo; ayuda: solo para lectores de pantalla (campos sin título, ej.: la tabla).
 interface PropsTextoQueCrece {
   valor: string;
   cambiar: (valor: string) => void;
   etiqueta?: string;
+  ayuda?: string;
   placeholder?: string;
-  className?: string;
   unRenglon?: boolean;
+  sx?: SxProps<Theme>;
 }
 
-function TextoQueCrece({ valor, cambiar, etiqueta, placeholder, className, unRenglon = false }: PropsTextoQueCrece) {
-  const ref = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
-    const cuadro = ref.current;
-    if (!cuadro) return;
-    const ajustar = () => {
-      cuadro.style.height = "auto";
-      cuadro.style.height = `${cuadro.scrollHeight + cuadro.offsetHeight - cuadro.clientHeight}px`;
-    };
-    ajustar();
-    // Al girar el teléfono cambia el ancho y con él los renglones (los cambios de alto no importan).
-    let ancho = cuadro.clientWidth;
-    const observador = new ResizeObserver(() => {
-      if (cuadro.clientWidth === ancho) return;
-      ancho = cuadro.clientWidth;
-      ajustar();
-    });
-    observador.observe(cuadro.parentElement ?? cuadro);
-    return () => observador.disconnect();
-  }, [valor]);
+function TextoQueCrece({ valor, cambiar, etiqueta, ayuda, placeholder, unRenglon = false, sx = [] }: PropsTextoQueCrece) {
   return (
-    <textarea
-      ref={ref}
-      className={className ? `texto-que-crece ${className}` : "texto-que-crece"}
-      rows={1}
+    <TextField
+      multiline
+      minRows={1}
+      fullWidth
+      label={etiqueta}
       value={valor}
+      placeholder={placeholder}
       onChange={(ev) => cambiar(unRenglon ? ev.target.value.replace(/\r?\n/g, " ") : ev.target.value)}
       onKeyDown={unRenglon ? (ev) => ev.key === "Enter" && ev.preventDefault() : undefined}
-      enterKeyHint={unRenglon ? "next" : undefined}
-      aria-label={etiqueta}
-      placeholder={placeholder}
+      slotProps={{ htmlInput: { "aria-label": etiqueta ? undefined : ayuda, enterKeyHint: unRenglon ? "next" : undefined } }}
+      sx={[
+        {
+          minWidth: 0,
+          // 16px como mínimo: si no, el iPhone agranda la pantalla al tocar el campo.
+          "& textarea": { fontSize: "max(1rem, 16px)", overflowWrap: "anywhere" },
+        },
+        ...(Array.isArray(sx) ? sx : [sx]),
+      ]}
     />
   );
 }

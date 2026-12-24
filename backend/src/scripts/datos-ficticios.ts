@@ -3,7 +3,7 @@
 // próximas, y alumnos que dejaron de venir. Se puede ejecutar varias veces: saltea los DNI que ya existen.
 // Usar dentro de enCentro (escribe en el gimnasio del contexto).
 import { Prisma, type TipoAnotacion } from "@prisma/client";
-import { fechaDesdeTexto, hoyComoTexto, sumarDias, sumarMeses, textoDesdeFecha } from "../lib/fechas";
+import { fechaDesdeTexto, hoyComoTexto, sumarDias, sumarMeses } from "../lib/fechas";
 import { prisma } from "../lib/prisma";
 
 type AlumnoFicticio = {

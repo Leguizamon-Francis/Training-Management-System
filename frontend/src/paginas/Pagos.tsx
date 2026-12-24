@@ -1,19 +1,32 @@
-import { useState } from "react";
-import { Link } from "react-router";
+import { useState, type MouseEvent } from "react";
+import { Link as RouterLink } from "react-router";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import IconButton from "@mui/material/IconButton";
+import Link from "@mui/material/Link";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
+import Stack from "@mui/material/Stack";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import Typography from "@mui/material/Typography";
 import { pagosApi, type EstadoCuotaAlumno } from "../api/pagos";
 import BotonVerTodos from "../componentes/BotonVerTodos";
-import { IconoMensaje } from "../componentes/Iconos";
+import BotonWhatsApp from "../componentes/BotonWhatsApp";
+import FiltroChips from "../componentes/FiltroChips";
+import Insignia from "../componentes/Insignia";
+import Tarjeta from "../componentes/Tarjeta";
 import UltimosIngresos from "../componentes/UltimosIngresos";
 import { useCarga } from "../hooks/useCarga";
 import { useListaCorta } from "../hooks/useListaCorta";
 import { formatearFecha, formatearMoneda } from "../utils/formato";
-import {
-  claseEstadoCuota,
-  ETIQUETAS_ESTADO_CUOTA,
-  linkWhatsApp,
-  requiereAviso,
-  textoVencimiento,
-} from "../utils/pagos";
+import { ETIQUETAS_ESTADO_CUOTA, linkWhatsApp, requiereAviso, textoVencimiento, tonoEstadoCuota } from "../utils/pagos";
+import { nombreCompleto } from "../utils/alumnos";
 
 type Filtro = "TODOS" | "VENCIDA" | "POR_VENCER" | "SIN_PAGOS" | "AL_DIA" | "INACTIVOS";
 
@@ -25,6 +38,42 @@ const FILTROS: { valor: Filtro; etiqueta: string; cumple: (fila: EstadoCuotaAlum
   { valor: "AL_DIA", etiqueta: "Al día", cumple: (f) => f.activo && f.estado === "AL_DIA" },
   { valor: "INACTIVOS", etiqueta: "Inactivos", cumple: (f) => !f.activo },
 ];
+
+const GRIS = { color: "text.secondary" };
+
+// Botones de abajo: en la computadora, los tres en una fila; en el celular, "Registrar pago" a lo ancho y los
+// otros dos en el menú "⋯".
+function Acciones() {
+  const [menu, setMenu] = useState<HTMLElement | null>(null);
+  return (
+    <Stack direction="row" sx={{ justifyContent: "flex-end", gap: 1, mt: 1, mb: 2 }}>
+      <Button variant="outlined" component={RouterLink} to="/membresias/ingresos" sx={{ display: { xs: "none", md: "inline-flex" } }}>
+        Historial de ingresos
+      </Button>
+      <Button variant="contained" component={RouterLink} to="/membresias/nuevo" sx={{ flex: { xs: 1, md: "0 0 auto" } }}>
+        Registrar pago
+      </Button>
+      <Button variant="outlined" component={RouterLink} to="/membresias/configuracion" sx={{ display: { xs: "none", md: "inline-flex" } }}>
+        Configurar membresías
+      </Button>
+      <IconButton
+        aria-label="Más opciones"
+        onClick={(e: MouseEvent<HTMLElement>) => setMenu(e.currentTarget)}
+        sx={{ display: { xs: "inline-flex", md: "none" }, border: 2, borderColor: "divider", borderRadius: 1, px: 2, fontSize: "1.25rem", lineHeight: 1 }}
+      >
+        ⋯
+      </IconButton>
+      <Menu anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)} anchorOrigin={{ vertical: "bottom", horizontal: "right" }} transformOrigin={{ vertical: "top", horizontal: "right" }}>
+        <MenuItem component={RouterLink} to="/membresias/ingresos" sx={{ py: 1.5 }}>
+          Historial de ingresos
+        </MenuItem>
+        <MenuItem component={RouterLink} to="/membresias/configuracion" sx={{ py: 1.5 }}>
+          Configurar membresías
+        </MenuItem>
+      </Menu>
+    </Stack>
+  );
+}
 
 // Estado de las cuotas de los alumnos activos; los dados de baja, aparte, en "Inactivos" (no acumulan deuda).
 // El backend ya los ordena: lo urgente primero.
@@ -38,140 +87,107 @@ export default function Pagos() {
 
   return (
     <section>
-      <h1>Membresías</h1>
+      <Typography variant="h1" sx={{ mb: 2 }}>
+        Membresías
+      </Typography>
 
-      {error && <p className="mensaje-error">{error}</p>}
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
 
       {/* En un recuadro, igual que "Últimos ingresos", para que las dos listas se vean iguales. */}
       {filas && (
-        <div className="tarjeta seccion">
-          <h2>Estado de las cuotas</h2>
-          {/* En el celular los filtros van en un desplegable; en la computadora, como botones. */}
-          <select
-            className="filtro-desplegable"
-            value={filtro}
-            onChange={(e) => setFiltro(e.target.value as Filtro)}
-            aria-label="Filtrar por estado de la cuota"
-          >
-            {FILTROS.map((f) => (
-              <option key={f.valor} value={f.valor}>
-                {f.etiqueta} ({filas.filter(f.cumple).length})
-              </option>
-            ))}
-          </select>
-          <div className="filtros-chips filtros-chips-cuotas">
-            {FILTROS.map((f) => (
-              <button
-                key={f.valor}
-                type="button"
-                className={f.valor === filtro ? "chip chip-activo" : "chip"}
-                onClick={() => setFiltro(f.valor)}
-              >
-                {f.etiqueta} ({filas.filter(f.cumple).length})
-              </button>
-            ))}
-          </div>
+        <Tarjeta titulo="Estado de las cuotas">
+          <FiltroChips
+            opciones={FILTROS.map((f) => ({ valor: f.valor, etiqueta: `${f.etiqueta} (${filas.filter(f.cumple).length})` }))}
+            valor={filtro}
+            onCambio={setFiltro}
+            ayuda="Filtrar por estado de la cuota"
+          />
 
           {visibles.length === 0 ? (
-            <p className="texto-suave">No hay alumnos en esta categoría.</p>
+            <Typography sx={GRIS}>No hay alumnos en esta categoría.</Typography>
           ) : (
-            <div className="tabla-contenedor">
-              <table className="tabla tabla-cuotas">
-                <thead>
-                  <tr>
-                    <th>Alumno</th>
-                    <th>Membresía</th>
-                    <th>Estado</th>
-                    <th>Vencimiento</th>
-                    <th className="numero">Deuda</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {lista.visibles.map((fila) => {
-                    const debe = fila.cantidadAdeudadas > 0;
-                    return (
-                    <tr key={fila.id}>
-                      <td>
-                        <Link to={`/membresias/alumnos/${fila.id}`} className="enlace-fila">
-                          {fila.apellido}, {fila.nombre}
-                        </Link>
-                      </td>
-                      <td className="celda-membresia">{fila.plan ?? <span className="texto-suave">Sin membresía</span>}</td>
-                      <td className="celda-estado">
-                        {fila.activo ? (
-                          <span className={claseEstadoCuota(fila.estado)}>{ETIQUETAS_ESTADO_CUOTA[fila.estado]}</span>
-                        ) : (
-                          <span className="insignia">Inactivo</span>
-                        )}
-                      </td>
-                      {/* En el celular se ve una sola de estas dos: la deuda si hay, y si no el vencimiento. */}
-                      <td className={debe ? "oculta-celular" : undefined}>
-                        {fila.activo
-                          ? textoVencimiento(fila.estado, fila.vence, fila.diasRestantes) || <span className="texto-suave">—</span>
-                          : fila.vence
-                            ? `Última cuota: ${formatearFecha(fila.vence)}`
-                            : <span className="texto-suave">Sin pagos</span>}
-                      </td>
-                      <td className={`numero sin-salto${debe ? "" : " oculta-celular"}`}>
-                        {Number(fila.deudaTotal) > 0 && formatearMoneda(fila.deudaTotal)}
-                        {fila.cantidadAdeudadas > 0 && (
-                          <span className="texto-suave">
-                            {" "}
-                            ({fila.cantidadAdeudadas} {fila.cantidadAdeudadas === 1 ? "cuota" : "cuotas"})
-                          </span>
-                        )}
-                        {Number(fila.deudaTotal) === 0 && fila.cantidadAdeudadas === 0 && <span className="texto-suave">—</span>}
-                      </td>
-                      <td className="celda-acciones">
-                        {fila.activo && requiereAviso(fila.estado) && (
-                          <a
-                            data-no-en-demo
-                            className="boton-whatsapp"
-                            href={linkWhatsApp(fila)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={`Avisar a ${fila.nombre} por WhatsApp`}
-                          >
-                            <IconoMensaje />
-                            <span className="solo-ancho">WhatsApp</span>
-                          </a>
-                        )}
-                      </td>
-                    </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <>
+              {/* tabla-cuotas: en el celular cada alumno ocupa dos líneas (ver estilos.css). */}
+              <TableContainer>
+                <Table className="tabla tabla-cuotas">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Alumno</TableCell>
+                      <TableCell>Membresía</TableCell>
+                      <TableCell>Estado</TableCell>
+                      <TableCell>Vencimiento</TableCell>
+                      <TableCell className="numero">Deuda</TableCell>
+                      <TableCell />
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {lista.visibles.map((fila) => {
+                      const debe = fila.cantidadAdeudadas > 0;
+                      return (
+                        <TableRow key={fila.id} hover>
+                          <TableCell>
+                            <Link component={RouterLink} to={`/membresias/alumnos/${fila.id}`} className="enlace-fila">
+                              {nombreCompleto(fila)}
+                            </Link>
+                          </TableCell>
+                          <TableCell className="celda-membresia">{fila.plan ?? <Box component="span" sx={GRIS}>Sin membresía</Box>}</TableCell>
+                          <TableCell className="celda-estado">
+                            {fila.activo ? (
+                              <Insignia tono={tonoEstadoCuota(fila.estado)}>{ETIQUETAS_ESTADO_CUOTA[fila.estado]}</Insignia>
+                            ) : (
+                              <Insignia>Inactivo</Insignia>
+                            )}
+                          </TableCell>
+                          {/* En el celular se ve una sola de estas dos: la deuda si hay, y si no el vencimiento. */}
+                          <TableCell className={debe ? "oculta-celular" : undefined}>
+                            {fila.activo ? (
+                              textoVencimiento(fila.estado, fila.vence, fila.diasRestantes) || <Box component="span" sx={GRIS}>—</Box>
+                            ) : fila.vence ? (
+                              `Última cuota: ${formatearFecha(fila.vence)}`
+                            ) : (
+                              <Box component="span" sx={GRIS}>
+                                Sin pagos
+                              </Box>
+                            )}
+                          </TableCell>
+                          <TableCell className={`numero sin-salto${debe ? "" : " oculta-celular"}`}>
+                            {Number(fila.deudaTotal) > 0 && formatearMoneda(fila.deudaTotal)}
+                            {fila.cantidadAdeudadas > 0 && (
+                              <Box component="span" sx={GRIS}>
+                                {" "}
+                                ({fila.cantidadAdeudadas} {fila.cantidadAdeudadas === 1 ? "cuota" : "cuotas"})
+                              </Box>
+                            )}
+                            {Number(fila.deudaTotal) === 0 && fila.cantidadAdeudadas === 0 && (
+                              <Box component="span" sx={GRIS}>
+                                —
+                              </Box>
+                            )}
+                          </TableCell>
+                          <TableCell className="celda-acciones">
+                            {fila.activo && requiereAviso(fila.estado) && (
+                              <BotonWhatsApp href={linkWhatsApp(fila)} ayuda={`Avisar a ${fila.nombre} por WhatsApp`} soloIconoEnCelular>
+                                WhatsApp
+                              </BotonWhatsApp>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </TableContainer>
               <BotonVerTodos lista={lista} textoCerrar="Ver menos" />
-            </div>
+            </>
           )}
-        </div>
+        </Tarjeta>
       )}
 
-      <div className="pie-lista">
-        {/* En el celular solo queda a la vista "Registrar pago"; los otros dos, en el menú "⋯". */}
-        <div className="acciones-pagos">
-          <Link to="/membresias/ingresos" className="boton-secundario solo-ancho">
-            Historial de ingresos
-          </Link>
-          <Link to="/membresias/nuevo" className="boton">
-            Registrar pago
-          </Link>
-          <Link to="/membresias/configuracion" className="boton-secundario solo-ancho">
-            Configurar membresías
-          </Link>
-          <details className="menu-mas">
-            <summary className="boton-secundario" aria-label="Más opciones">
-              ⋯
-            </summary>
-            <div className="menu-mas-opciones tarjeta">
-              <Link to="/membresias/ingresos">Historial de ingresos</Link>
-              <Link to="/membresias/configuracion">Configurar membresías</Link>
-            </div>
-          </details>
-        </div>
-      </div>
+      <Acciones />
 
       <UltimosIngresos />
     </section>

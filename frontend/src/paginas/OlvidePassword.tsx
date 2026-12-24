@@ -1,8 +1,12 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import { authApi } from "../api/auth";
-import MarcaLogin from "../componentes/MarcaLogin";
+import EnlaceSinSesion from "../componentes/EnlaceSinSesion";
 import { Flecha } from "../componentes/Iconos";
+import PantallaSinSesion from "../componentes/PantallaSinSesion";
 
 // "¿Olvidaste tu contraseña?": se pide el email y el sistema manda un link para elegir una nueva.
 // La respuesta es la misma exista o no el email (no se revela quién tiene cuenta).
@@ -26,32 +30,26 @@ export default function OlvidePassword() {
   }
 
   return (
-    <main className="login">
-      <form className="tarjeta login-formulario" onSubmit={enviar}>
-        <MarcaLogin />
-        {mensaje ? (
-          <>
-            <p className="mensaje-ok">{mensaje}</p>
-            <p className="texto-suave">Revisá también la carpeta de spam. El link vence en 30 minutos.</p>
-          </>
-        ) : (
-          <>
-            <p className="texto-suave">Escribí tu email y te mandamos un link para elegir una contraseña nueva.</p>
-            <label className="campo">
-              Email
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required autoFocus />
-            </label>
-            {error && <p className="mensaje-error">{error}</p>}
-            <button type="submit" className="boton" disabled={enviando}>
-              {enviando ? "Enviando…" : "Enviar link"}
-            </button>
-          </>
-        )}
-        <Link to="/login" className="enlace-login">
-          <Flecha hacia="atras" />
-          Volver a ingresar
-        </Link>
-      </form>
-    </main>
+    <PantallaSinSesion onSubmit={enviar}>
+      {mensaje ? (
+        <>
+          <Alert severity="success">{mensaje}</Alert>
+          <Typography sx={{ color: "text.secondary" }}>Revisá también la carpeta de spam. El link vence en 30 minutos.</Typography>
+        </>
+      ) : (
+        <>
+          <Typography sx={{ color: "text.secondary" }}>Escribí tu email y te mandamos un link para elegir una contraseña nueva.</Typography>
+          <TextField type="email" label="Email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required autoFocus />
+          {error && <Alert severity="error">{error}</Alert>}
+          <Button type="submit" variant="contained" fullWidth disabled={enviando}>
+            {enviando ? "Enviando…" : "Enviar link"}
+          </Button>
+        </>
+      )}
+      <EnlaceSinSesion a="/login">
+        <Flecha hacia="atras" />
+        Volver a ingresar
+      </EnlaceSinSesion>
+    </PantallaSinSesion>
   );
 }

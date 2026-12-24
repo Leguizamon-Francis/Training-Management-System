@@ -1,5 +1,6 @@
 import type { Evaluacion, Lado, OrigenResultado, ProximaEvaluacion } from "../api/evaluaciones";
 import type { CategoriaPrueba } from "../api/pruebas";
+import type { Tono } from "../componentes/Insignia";
 
 export const ETIQUETAS_CATEGORIA: Record<CategoriaPrueba, string> = {
   FUERZA: "Fuerza",
@@ -122,9 +123,9 @@ export function textoDiasRestantes({ diasRestantes }: ProximaEvaluacion) {
   return `En ${diasRestantes} ${diasRestantes === 1 ? "día" : "días"}`;
 }
 
-// Clase de la insignia: roja si está vencida, amarilla si faltan 14 días o menos.
-export function claseProximaEvaluacion({ diasRestantes }: ProximaEvaluacion) {
-  if (diasRestantes < 0) return "insignia insignia-alerta";
-  if (diasRestantes <= 14) return "insignia insignia-aviso";
-  return "insignia";
+// Color de la insignia: roja si está vencida, amarilla si faltan 14 días o menos.
+export function tonoProximaEvaluacion({ diasRestantes }: ProximaEvaluacion): Tono {
+  if (diasRestantes < 0) return "alerta";
+  if (diasRestantes <= 14) return "aviso";
+  return "neutro";
 }

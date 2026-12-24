@@ -1,9 +1,18 @@
 import { useState, type FormEvent } from "react";
-import { ErrorApi } from "../api/cliente";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import MenuItem from "@mui/material/MenuItem";
+import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import { pagosApi, type MedioPago, type Pago } from "../api/pagos";
 import { formatearFecha, hoyComoTexto } from "../utils/formato";
 import { ETIQUETAS_MEDIO, importeParaEditar } from "../utils/pagos";
-import Campo from "./Campo";
+import AccionesFormulario from "./AccionesFormulario";
+import CampoFecha from "./CampoFecha";
+import { GRILLA_PAGO, RECUADRO_PAGO } from "./FormularioPago";
+import { useEnvio } from "../hooks/useEnvio";
 
 interface Props {
   pago: Pago;
@@ -17,69 +26,66 @@ export default function FormularioCorregirPago({ pago, onGuardado, onCancelar }:
   const [medio, setMedio] = useState<MedioPago>(pago.medio);
   const [importe, setImporte] = useState(importeParaEditar(pago.importe));
   const [concepto, setConcepto] = useState(pago.concepto);
-  const [guardando, setGuardando] = useState(false);
-  const [error, setError] = useState("");
-  const [errores, setErrores] = useState<Record<string, string[]>>({});
+  const { guardando, error, errores, erroresDe, enviar } = useEnvio("No se pudo corregir el pago");
 
-  async function enviar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
-    setError("");
-    setErrores({});
-    setGuardando(true);
-    try {
+
+  function guardar(evento: FormEvent<HTMLFormElement>) {
+    return enviar(evento, async () => {
       await pagosApi.corregir(pago.id, { fecha, importe, medio, concepto });
       onGuardado();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo corregir el pago");
-      if (err instanceof ErrorApi) setErrores(err.campos);
-    } finally {
-      setGuardando(false);
-    }
+    });
   }
 
   return (
-    <form className="formulario-pago" onSubmit={enviar} noValidate>
-      <h3>Editar pago</h3>
-      {error && <p className="mensaje-error">{error}</p>}
+    <Stack component="form" spacing={2} onSubmit={guardar} noValidate sx={RECUADRO_PAGO}>
+      <Typography variant="h2" component="h3" sx={{ fontSize: "1rem" }}>
+        Editar pago
+      </Typography>
+      {error && <Alert severity="error">{error}</Alert>}
 
-      <div className="grilla">
-        <Campo etiqueta="Fecha de pago" obligatorio errores={errores.fecha}>
-          <input type="date" value={fecha} max={hoyComoTexto()} onChange={(e) => setFecha(e.target.value)} />
-        </Campo>
-        <Campo etiqueta="Medio de pago" obligatorio errores={errores.medio}>
-          <select value={medio} onChange={(e) => setMedio(e.target.value as MedioPago)}>
-            {Object.entries(ETIQUETAS_MEDIO).map(([valor, etiqueta]) => (
-              <option key={valor} value={valor}>
-                {etiqueta}
-              </option>
-            ))}
-          </select>
-        </Campo>
-        {!pago.cuota && (
-          <Campo etiqueta="Concepto" obligatorio errores={errores.concepto}>
-            <input value={concepto} onChange={(e) => setConcepto(e.target.value)} />
-          </Campo>
-        )}
-        <Campo etiqueta="Importe" obligatorio errores={errores.importe}>
-          <input inputMode="decimal" value={importe} onChange={(e) => setImporte(e.target.value)} />
-        </Campo>
-      </div>
+      <Box sx={GRILLA_PAGO}>
+        <CampoFecha
+          etiqueta="Fecha de pago"
+          obligatorio
+          valor={fecha}
+          onCambio={setFecha}
+          max={hoyComoTexto()}
+          error={Boolean(errores.fecha?.length)}
+          ayuda={errores.fecha?.join(" ")}
+        />
+        <TextField select label="Medio de pago" required value={medio} onChange={(e) => setMedio(e.target.value as MedioPago)} {...erroresDe("medio")}>
+          {Object.entries(ETIQUETAS_MEDIO).map(([valor, etiqueta]) => (
+            <MenuItem key={valor} value={valor}>
+              {etiqueta}
+            </MenuItem>
+          ))}
+        </TextField>
+        {!pago.cuota && <TextField label="Concepto" required value={concepto} onChange={(e) => setConcepto(e.target.value)} {...erroresDe("concepto")} />}
+        <TextField
+          label="Importe"
+          required
+          value={importe}
+          onChange={(e) => setImporte(e.target.value)}
+          slotProps={{ htmlInput: { inputMode: "decimal" } }}
+          {...erroresDe("importe")}
+        />
+      </Box>
 
       {pago.cuota && (
-        <p className="texto-suave">
-          La cuota sigue cubriendo del {formatearFecha(pago.cuota.desde)} al {formatearFecha(pago.cuota.vence)}: corregir el pago no cambia ese
-          período ni la deuda.
-        </p>
+        <Typography sx={{ color: "text.secondary" }}>
+          La cuota sigue cubriendo del {formatearFecha(pago.cuota.desde)} al {formatearFecha(pago.cuota.vence)}: corregir el pago no cambia ese período
+          ni la deuda.
+        </Typography>
       )}
 
-      <div className="acciones acciones-formulario">
-        <button type="submit" className="boton" disabled={guardando}>
-          {guardando ? "Guardando…" : "Guardar corrección"}
-        </button>
-        <button type="button" className="boton-secundario" onClick={onCancelar}>
+      <AccionesFormulario>
+        <Button variant="outlined" onClick={onCancelar}>
           Cancelar
-        </button>
-      </div>
-    </form>
+        </Button>
+        <Button type="submit" variant="contained" disabled={guardando}>
+          {guardando ? "Guardando…" : "Guardar corrección"}
+        </Button>
+      </AccionesFormulario>
+    </Stack>
   );
 }

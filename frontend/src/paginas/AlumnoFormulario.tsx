@@ -1,14 +1,23 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { Link as RouterLink, useLocation, useNavigate, useParams } from "react-router";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Card from "@mui/material/Card";
+import CardContent from "@mui/material/CardContent";
+import MenuItem from "@mui/material/MenuItem";
+import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import { alumnosApi, type Alumno, type DatosAlumno } from "../api/alumnos";
-import { ErrorApi } from "../api/cliente";
 import { perfilesApi } from "../api/perfiles";
-import Campo from "../componentes/Campo";
+import CampoFecha from "../componentes/CampoFecha";
 import Cargando from "../componentes/Cargando";
+import Volver from "../componentes/Volver";
 import { useCarga } from "../hooks/useCarga";
+import { useEnvio } from "../hooks/useEnvio";
 import { ETIQUETAS_CAMPO } from "../utils/alumnos";
 import { hoyComoTexto } from "../utils/formato";
-import { Flecha } from "../componentes/Iconos";
 
 const VACIO: DatosAlumno = {
   nombre: "",
@@ -45,12 +54,24 @@ function datosDesdeAlumno(alumno: Alumno): DatosAlumno {
   };
 }
 
-const CAMPOS_TEXTO_LARGO = [
-  "lesiones",
-  "molestias",
-  "actividadLaboral",
-  "otrosDatos",
-] as const;
+const CAMPOS_TEXTO_LARGO = ["lesiones", "molestias", "actividadLaboral", "otrosDatos"] as const;
+
+// Campos de a dos o tres por fila, según el ancho (uno por fila en el celular).
+const GRILLA = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(16.25rem, 100%), 1fr))", gap: 2 };
+
+// Una tarjeta del formulario, con su título.
+function Bloque({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <Card sx={{ mb: 2 }}>
+      <CardContent>
+        <Typography variant="h2" sx={{ mb: 2.5 }}>
+          {titulo}
+        </Typography>
+        <Stack spacing={2}>{children}</Stack>
+      </CardContent>
+    </Card>
+  );
+}
 
 // Se usa para alta (/alumnos/nuevo) y para edición (/alumnos/:id/editar).
 export default function AlumnoFormulario() {
@@ -62,9 +83,7 @@ export default function AlumnoFormulario() {
   const [datos, setDatos] = useState<DatosAlumno>(VACIO);
   const { datos: perfiles } = useCarga(() => perfilesApi.listar(), []);
   const [cargando, setCargando] = useState(esEdicion);
-  const [guardando, setGuardando] = useState(false);
-  const [error, setError] = useState("");
-  const [errores, setErrores] = useState<Record<string, string[]>>({});
+  const { guardando, error, setError, errores, enviar } = useEnvio();
 
   useEffect(() => {
     if (!esEdicion) return;
@@ -75,30 +94,25 @@ export default function AlumnoFormulario() {
       .finally(() => setCargando(false));
   }, [esEdicion, id]);
 
-  function control(campo: keyof DatosAlumno) {
+  // Valor, cambio y mensajes de error de un campo, para pasarle a un TextField.
+  function control(campo: keyof DatosAlumno, ayuda?: string) {
+    const mensajes = errores[campo];
     return {
       name: campo,
       value: datos[campo],
-      onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
-        setDatos((anteriores) => ({ ...anteriores, [campo]: e.target.value })),
+      onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setDatos((anteriores) => ({ ...anteriores, [campo]: e.target.value })),
+      error: Boolean(mensajes?.length),
+      helperText: mensajes?.length ? mensajes.join(" ") : ayuda,
+      fullWidth: true,
     };
   }
 
-  async function enviar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
-    setError("");
-    setErrores({});
-    setGuardando(true);
-    try {
+  async function guardar(evento: FormEvent<HTMLFormElement>) {
+    const guardado = await enviar(evento, async () => {
       const alumno = esEdicion ? await alumnosApi.actualizar(Number(id), datos) : await alumnosApi.crear(datos);
       navigate(`/alumnos/${alumno.id}`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo guardar");
-      if (err instanceof ErrorApi) setErrores(err.campos);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    } finally {
-      setGuardando(false);
-    }
+    });
+    if (!guardado) window.scrollTo({ top: 0, behavior: "smooth" }); // el aviso de error está arriba de todo
   }
 
   if (cargando) {
@@ -109,87 +123,75 @@ export default function AlumnoFormulario() {
 
   return (
     <section>
-      <Link to={volverA} className="volver">
-        <Flecha hacia="atras" />
-        Volver
-      </Link>
-      <h1>{esEdicion ? "Editar alumno" : "Nuevo alumno"}</h1>
+      <Volver a={volverA}>Volver</Volver>
+      <Typography variant="h1" sx={{ mb: 2 }}>
+        {esEdicion ? "Editar alumno" : "Nuevo alumno"}
+      </Typography>
 
-      {error && <p className="mensaje-error">{error}</p>}
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
 
-      <form onSubmit={enviar} noValidate>
-        <div className="tarjeta seccion">
-          <h2>Datos personales</h2>
-          <div className="grilla">
-            <Campo etiqueta="Nombre" obligatorio errores={errores.nombre}>
-              <input {...control("nombre")} autoFocus />
-            </Campo>
-            <Campo etiqueta="Apellido" obligatorio errores={errores.apellido}>
-              <input {...control("apellido")} />
-            </Campo>
-            <Campo etiqueta="DNI" obligatorio errores={errores.dni} ayuda="Sin puntos">
-              <input {...control("dni")} inputMode="numeric" />
-            </Campo>
-            <Campo etiqueta="Fecha de nacimiento" obligatorio errores={errores.fechaNacimiento}>
-              <input {...control("fechaNacimiento")} type="date" max={hoyComoTexto()} />
-            </Campo>
-            <Campo
-              etiqueta="Teléfono"
+      <form onSubmit={guardar} noValidate>
+        <Bloque titulo="Datos personales">
+          <Box sx={GRILLA}>
+            <TextField label="Nombre" required {...control("nombre")} autoFocus />
+            <TextField label="Apellido" required {...control("apellido")} />
+            <TextField label="DNI" required {...control("dni", "Sin puntos")} slotProps={{ htmlInput: { inputMode: "numeric" } }} />
+            <CampoFecha
+              etiqueta="Fecha de nacimiento"
               obligatorio
-              errores={errores.telefono}
-              ayuda="Código de área sin 0 y número sin 15 (ej.: 341 6123456)"
-            >
-              <input {...control("telefono")} type="tel" />
-            </Campo>
-            <Campo etiqueta="Email" errores={errores.email}>
-              <input {...control("email")} type="email" />
-            </Campo>
-            <Campo etiqueta="Profesión" errores={errores.profesion}>
-              <input {...control("profesion")} />
-            </Campo>
-          </div>
-        </div>
+              empezarPorAnio
+              valor={datos.fechaNacimiento}
+              onCambio={(valor) => setDatos((anteriores) => ({ ...anteriores, fechaNacimiento: valor }))}
+              max={hoyComoTexto()}
+              error={Boolean(errores.fechaNacimiento?.length)}
+              ayuda={errores.fechaNacimiento?.join(" ")}
+            />
+            <TextField label="Teléfono" required type="tel" {...control("telefono", "Código de área sin 0 y número sin 15 (ej.: 341 6123456)")} />
+            <TextField label="Email" type="email" {...control("email")} />
+            <TextField label="Profesión" {...control("profesion")} />
+          </Box>
+        </Bloque>
 
-        <div className="tarjeta seccion">
-          <h2>Perfil</h2>
-          <div className="grilla">
-            <Campo etiqueta="Tipo" obligatorio errores={errores.perfilId}>
-              <select {...control("perfilId")}>
-                <option value="">Elegí un tipo…</option>
-                {perfiles?.map((perfil) => (
-                  <option key={perfil.id} value={perfil.id}>
-                    {perfil.nombre}
-                  </option>
-                ))}
-              </select>
-            </Campo>
-          </div>
-          <Campo
-            etiqueta="Detalle"
-            errores={errores.detallePerfil}
-            ayuda="Ej.: deporte que practica, objetivo, lesión de la que se recupera"
-          >
-            <textarea {...control("detallePerfil")} rows={2} />
-          </Campo>
-        </div>
+        <Bloque titulo="Perfil">
+          <Box sx={GRILLA}>
+            <TextField select label="Tipo" required {...control("perfilId")}>
+              <MenuItem value="" disabled>
+                Elegí un tipo…
+              </MenuItem>
+              {perfiles?.map((perfil) => (
+                <MenuItem key={perfil.id} value={String(perfil.id)}>
+                  {perfil.nombre}
+                </MenuItem>
+              ))}
+            </TextField>
+          </Box>
+          <TextField
+            label="Detalle"
+            multiline
+            minRows={2}
+            {...control("detallePerfil", "Ej.: deporte que practica, objetivo, lesión de la que se recupera")}
+          />
+        </Bloque>
 
-        <div className="tarjeta seccion">
-          <h2>Antecedentes y salud</h2>
+        <Bloque titulo="Antecedentes y salud">
           {CAMPOS_TEXTO_LARGO.map((campo) => (
-            <Campo key={campo} etiqueta={ETIQUETAS_CAMPO[campo]} errores={errores[campo]}>
-              <textarea {...control(campo)} rows={3} />
-            </Campo>
+            <TextField key={campo} label={ETIQUETAS_CAMPO[campo]} multiline minRows={3} {...control(campo)} />
           ))}
-        </div>
+        </Bloque>
 
-        <div className="acciones acciones-formulario">
-          <button type="submit" className="boton" disabled={guardando}>
-            {guardando ? "Guardando…" : esEdicion ? "Guardar cambios" : "Crear alumno"}
-          </button>
-          <Link to={volverA} className="boton-secundario">
+        {/* Abajo a la derecha: Cancelar y después Guardar. */}
+        <Stack direction="row" sx={{ justifyContent: "flex-end", flexWrap: "wrap", gap: 1 }}>
+          <Button variant="outlined" component={RouterLink} to={volverA}>
             Cancelar
-          </Link>
-        </div>
+          </Button>
+          <Button type="submit" variant="contained" disabled={guardando}>
+            {guardando ? "Guardando…" : esEdicion ? "Guardar cambios" : "Crear alumno"}
+          </Button>
+        </Stack>
       </form>
     </section>
   );

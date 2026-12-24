@@ -1,3 +1,4 @@
+import Button from "@mui/material/Button";
 import type { ListaCorta } from "../hooks/useListaCorta";
 
 interface Props {
@@ -11,8 +12,8 @@ export default function BotonVerTodos({ lista, femenino = false, textoCerrar }: 
   if (lista.ocultos <= 0) return null;
   const [todos, ultimos] = femenino ? ["todas", "las últimas"] : ["todos", "los últimos"];
   return (
-    <button type="button" className="boton-secundario boton-desplegar" onClick={lista.alternar}>
+    <Button variant="outlined" fullWidth onClick={lista.alternar} sx={{ mt: 0.5 }}>
       {lista.abierta ? (textoCerrar ?? `Ver solo ${ultimos}`) : `Ver ${todos} (${lista.ocultos} más)`}
-    </button>
+    </Button>
   );
 }

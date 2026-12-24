@@ -70,6 +70,56 @@ export function IconoRutina() {
   );
 }
 
+// Calendario con una tilde: asistencias.
+export function IconoAsistencia() {
+  return (
+    <Icono>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+      <path d="M3.5 9.5h17M8 3v4M16 3v4M9 15l2 2 4-4" />
+    </Icono>
+  );
+}
+
+// Engranaje: configuración.
+export function IconoConfiguracion() {
+  return (
+    <Icono>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 2.5v2.6M12 18.9v2.6M21.5 12h-2.6M5.1 12H2.5M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8M18.7 18.7l-1.8-1.8M7.1 7.1 5.3 5.3" />
+      <circle cx="12" cy="12" r="6.6" />
+    </Icono>
+  );
+}
+
+// Puerta con flecha hacia afuera: cerrar sesión.
+export function IconoSalir() {
+  return (
+    <Icono>
+      <path d="M14 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H14" />
+      <path d="M10 12h10.5M17 8.5l3.5 3.5-3.5 3.5" />
+    </Icono>
+  );
+}
+
+// Panel con una columna a la izquierda: achicar o agrandar el menú lateral.
+export function IconoPanelLateral() {
+  return (
+    <Icono>
+      <rect x="3" y="4" width="18" height="16" rx="2.5" />
+      <path d="M9.5 4v16" />
+    </Icono>
+  );
+}
+
+// Tres rayas: abrir el menú en el celular.
+export function IconoMenu() {
+  return (
+    <Icono>
+      <path d="M4 6.5h16M4 12h16M4 17.5h16" />
+    </Icono>
+  );
+}
+
 // Globo de chat, para el aviso por WhatsApp.
 export function IconoMensaje() {
   return (

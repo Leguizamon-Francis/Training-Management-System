@@ -1,12 +1,22 @@
 import { useState, type ReactNode } from "react";
-import { Link } from "react-router";
+import { Link as RouterLink } from "react-router";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Card from "@mui/material/Card";
+import CardContent from "@mui/material/CardContent";
+import Link from "@mui/material/Link";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
 import { panelApi, type FilaPanel, type Panel } from "../api/panel";
 import AlumnoDestacado from "../componentes/AlumnoDestacado";
 import Cargando from "../componentes/Cargando";
 import { IconoAlumnos, IconoCuota, IconoCumple, IconoEvaluacion, IconoRutina } from "../componentes/Iconos";
+import ListaNombres from "../componentes/ListaNombres";
 import { useSesion } from "../componentes/Sesion";
+import TarjetaIndicador from "../componentes/TarjetaIndicador";
 import { useCarga } from "../hooks/useCarga";
 import { formatearFecha, hoyComoTexto, nombreDelMes } from "../utils/formato";
+import { nombreCompleto } from "../utils/alumnos";
 
 type ListaPanel = "cuotasPorVencer" | "evaluacionesProximas" | "rutinasPorCambiar";
 
@@ -38,27 +48,31 @@ const LISTAS: { clave: ListaPanel; etiqueta: string; icono: ReactNode; textoFech
   },
 ];
 
+// Inicio: 4 tarjetas por fila (2 en el celular), todas del mismo ancho; la de cumpleaños, sola en la fila de abajo
+// y centrada.
+const ANCHO_TARJETA = { flex: { xs: "0 0 calc((100% - 1.5 * 0.5rem) / 2)", md: "0 0 calc((100% - 3 * 0.75rem) / 4)" }, minWidth: 0 };
+
 function ListaAlumnos({ filas, lista }: { filas: FilaPanel[]; lista: (typeof LISTAS)[number] }) {
   return (
-    <div className="tarjeta seccion">
-      <h2>{lista.etiqueta}</h2>
-      {filas.length === 0 ? (
-        <p className="texto-suave">{lista.vacio}</p>
-      ) : (
-        <ul className="lista-panel">
-          {filas.map((fila) => (
-            <li key={fila.id}>
-              <Link to={lista.ruta(fila.id)}>
-                {fila.apellido}, {fila.nombre}
-              </Link>
-              <span className="texto-suave">
-                {lista.textoFecha} {formatearFecha(fila.fecha)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <Card sx={{ mb: 2 }}>
+      <CardContent>
+        <Typography variant="h2" sx={{ mb: 2 }}>
+          {lista.etiqueta}
+        </Typography>
+        {filas.length === 0 ? (
+          <Typography sx={{ color: "text.secondary" }}>{lista.vacio}</Typography>
+        ) : (
+          <ListaNombres
+            filas={filas.map((fila) => ({
+              clave: fila.id,
+              a: lista.ruta(fila.id),
+              nombre: `${nombreCompleto(fila)}`,
+              detalle: `${lista.textoFecha} ${formatearFecha(fila.fecha)}`,
+            }))}
+          />
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -67,23 +81,23 @@ function ListaAlumnos({ filas, lista }: { filas: FilaPanel[]; lista: (typeof LIS
 function Cumpleanios({ alumnos }: { alumnos: Panel["cumpleanios"] }) {
   const hoy = hoyComoTexto();
   return (
-    <div className="tarjeta indicador indicador-cumples">
-      <IconoCumple />
-      <span className="indicador-etiqueta">Cumplen años esta semana</span>
-      <ul className="lista-cumples">
-        {alumnos.map((alumno) => (
-          <li key={alumno.id}>
-            <Link to={`/alumnos/${alumno.id}`}>
-              {alumno.apellido}, {alumno.nombre}
-            </Link>
-            <span className={alumno.fecha === hoy ? "cumple-hoy" : "texto-suave"}>
-              {alumno.fecha === hoy ? "¡Hoy!" : diaDeLaSemana(alumno.fecha)} {formatearFecha(alumno.fecha).slice(0, 5)} · cumple{" "}
-              {alumno.edad}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <TarjetaIndicador icono={<IconoCumple />} etiqueta="Cumplen años esta semana">
+      <Stack component="ul" spacing={1} sx={{ m: 0, mt: 0.5, p: 0, listStyle: "none" }}>
+        {alumnos.map((alumno) => {
+          const esHoy = alumno.fecha === hoy;
+          return (
+            <li key={alumno.id}>
+              <Link component={RouterLink} to={`/alumnos/${alumno.id}`} underline="hover" sx={{ display: "block" }}>
+                {nombreCompleto(alumno)}
+              </Link>
+              <Typography component="span" sx={{ fontSize: "0.9rem", ...(esHoy ? { color: "primary.main", fontWeight: 700 } : { color: "text.secondary" }) }}>
+                {esHoy ? "¡Hoy!" : diaDeLaSemana(alumno.fecha)} {formatearFecha(alumno.fecha).slice(0, 5)} · cumple {alumno.edad}
+              </Typography>
+            </li>
+          );
+        })}
+      </Stack>
+    </TarjetaIndicador>
   );
 }
 
@@ -99,34 +113,42 @@ function Indicadores({ panel }: { panel: Panel }) {
 
   return (
     <>
-      <div className="indicadores indicadores-inicio">
-        <Link to="/alumnos" state={{ desde: "inicio" }} className="tarjeta indicador">
-          <IconoAlumnos />
-          <span className="indicador-etiqueta">Alumnos activos</span>
-          <strong className="indicador-valor">{panel.alumnosActivos}</strong>
-        </Link>
+      <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 1.5, mt: 1, mb: 2 }}>
+        <Box sx={ANCHO_TARJETA}>
+          <TarjetaIndicador icono={<IconoAlumnos />} etiqueta="Alumnos activos" valor={panel.alumnosActivos} a="/alumnos" state={{ desde: "inicio" }} />
+        </Box>
         {LISTAS.map(({ clave, etiqueta, icono }) => (
-          <button
-            key={clave}
-            type="button"
-            className={`tarjeta indicador${abierta === clave ? " activo" : ""}`}
-            aria-expanded={abierta === clave}
-            onClick={() => setAbierta(abierta === clave ? null : clave)}
-          >
-            {icono}
-            <span className="indicador-etiqueta">{etiqueta}</span>
-            <strong className="indicador-valor">{panel[clave].length}</strong>
-          </button>
+          <Box key={clave} sx={ANCHO_TARJETA}>
+            <TarjetaIndicador
+              icono={icono}
+              etiqueta={etiqueta}
+              valor={panel[clave].length}
+              activo={abierta === clave}
+              onClick={() => setAbierta(abierta === clave ? null : clave)}
+            />
+          </Box>
         ))}
         {/* Solo las semanas en que alguien cumple años. */}
-        {panel.cumpleanios.length > 0 && <Cumpleanios alumnos={panel.cumpleanios} />}
-      </div>
+        {panel.cumpleanios.length > 0 && (
+          <Box sx={ANCHO_TARJETA}>
+            <Cumpleanios alumnos={panel.cumpleanios} />
+          </Box>
+        )}
+      </Box>
       {listaAbierta && <ListaAlumnos filas={panel[listaAbierta.clave]} lista={listaAbierta} />}
       {panel.destacadoMes && <AlumnoDestacado periodo={nombreDelMes(hoyComoTexto().slice(0, 7))} destacado={panel.destacadoMes} />}
       {panel.destacadoAnio && <AlumnoDestacado periodo={`año ${hoyComoTexto().slice(0, 4)}`} destacado={panel.destacadoAnio} />}
     </>
   );
 }
+
+// Accesos rápidos: en la compu, anchos y bien separados de las tarjetas; en el celular, más bajos y con
+// Registrar asistencia primero (es lo que más se usa).
+const BOTON_ACCESO = {
+  minWidth: { xs: 0, md: "14rem" },
+  flex: { xs: "1 1 auto", md: "0 0 auto" },
+  py: { xs: 1.25, md: 2 },
+};
 
 // Pantalla de Inicio: arriba los números del día (cada tarjeta muestra quiénes son) y abajo los accesos rápidos.
 export default function Inicio() {
@@ -137,24 +159,34 @@ export default function Inicio() {
 
   return (
     <section>
-      <div className="cabecera-inicio">
-        <h1>Hola, {usuario?.nombre}</h1>
-        <p className="texto-suave primera-mayuscula">{hoy}</p>
-      </div>
+      {/* Saludo y fecha en una línea; las tarjetas, un poco más abajo que en el resto de las pantallas. */}
+      <Stack
+        direction="row"
+        sx={{ flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline", gap: "0.5rem 1rem", mb: { xs: 3, md: 5.5 } }}
+      >
+        <Typography variant="h1">Hola, {usuario?.nombre}</Typography>
+        <Typography sx={{ color: "text.secondary", "&::first-letter": { textTransform: "uppercase" } }}>{hoy}</Typography>
+      </Stack>
 
       {panel ? <Indicadores panel={panel} /> : <Cargando error={error} />}
 
-      <div className="accesos-inicio">
-        <Link to="/alumnos/nuevo" state={{ desde: "inicio" }} className="boton boton-inicio boton-alumno">
+      <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: "center", gap: { xs: 1, md: "0.75rem 1.5rem" }, mt: { xs: 2, md: 10.25 } }}>
+        <Button variant="contained" component={RouterLink} to="/alumnos/nuevo" state={{ desde: "inicio" }} sx={BOTON_ACCESO}>
           Nuevo alumno
-        </Link>
-        <Link to="/asistencias/registrar" state={{ desde: "inicio" }} className="boton boton-inicio boton-asistencia">
+        </Button>
+        <Button
+          variant="contained"
+          component={RouterLink}
+          to="/asistencias/registrar"
+          state={{ desde: "inicio" }}
+          sx={{ ...BOTON_ACCESO, order: { xs: -1, md: 0 } }}
+        >
           Registrar asistencia
-        </Link>
-        <Link to="/rutinas?nueva=1" state={{ desde: "inicio" }} className="boton boton-inicio boton-rutina">
+        </Button>
+        <Button variant="contained" component={RouterLink} to="/rutinas?nueva=1" state={{ desde: "inicio" }} sx={BOTON_ACCESO}>
           Nueva rutina
-        </Link>
-      </div>
+        </Button>
+      </Stack>
     </section>
   );
 }

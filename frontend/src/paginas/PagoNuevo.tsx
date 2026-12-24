@@ -1,14 +1,27 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import List from "@mui/material/List";
+import ListItemButton from "@mui/material/ListItemButton";
+import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import { alumnosApi, type AlumnoResumen } from "../api/alumnos";
 import { pagosApi, type PagosAlumno } from "../api/pagos";
 import Cargando from "../componentes/Cargando";
 import FormularioPago from "../componentes/FormularioPago";
-import { claseEstadoCuota, ETIQUETAS_ESTADO_CUOTA, textoPrecioPlan, textoVencimiento } from "../utils/pagos";
-import { Flecha } from "../componentes/Iconos";
+import Insignia from "../componentes/Insignia";
+import Tarjeta from "../componentes/Tarjeta";
+import Volver from "../componentes/Volver";
+import { ETIQUETAS_ESTADO_CUOTA, textoPrecioPlan, textoVencimiento, tonoEstadoCuota } from "../utils/pagos";
+import { nombreCompleto } from "../utils/alumnos";
 
 // Cuántos alumnos se muestran como resultado de la búsqueda.
 const MAXIMO_RESULTADOS = 8;
+
+const GRIS = { color: "text.secondary" };
 
 // Registrar pago desde la pantalla Membresías: primero se elige el alumno y después se carga el pago.
 export default function PagoNuevo() {
@@ -42,68 +55,74 @@ export default function PagoNuevo() {
 
   return (
     <section>
-      <Link to="/membresias" className="volver">
-        <Flecha hacia="atras" />
-        Membresías
-      </Link>
-      <h1>Registrar pago</h1>
+      <Volver a="/membresias">Membresías</Volver>
+      <Typography variant="h1" sx={{ mb: 2 }}>
+        Registrar pago
+      </Typography>
 
-      {error && <p className="mensaje-error">{error}</p>}
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
 
       {!alumno ? (
-        <div className="tarjeta seccion">
-          <h2>¿De qué alumno es el pago?</h2>
-          <input
-            className="buscador"
+        <Tarjeta titulo="¿De qué alumno es el pago?">
+          <TextField
             type="search"
+            fullWidth
             placeholder="Buscar por nombre, apellido o DNI"
             value={buscar}
             onChange={(e) => setBuscar(e.target.value)}
-            aria-label="Buscar alumno"
             autoFocus
+            slotProps={{ htmlInput: { "aria-label": "Buscar alumno" } }}
+            sx={{ mb: 1.5 }}
           />
           {resultados.length === 0 ? (
-            <p className="texto-suave">No hay alumnos activos que coincidan.</p>
+            <Typography sx={GRIS}>No hay alumnos activos que coincidan.</Typography>
           ) : (
-            <ul className="lista-seleccion">
-              {resultados.map((resultado) => (
-                <li key={resultado.id}>
-                  <button type="button" onClick={() => setAlumno(resultado)}>
-                    <strong>
-                      {resultado.apellido}, {resultado.nombre}
-                    </strong>{" "}
-                    <span className="texto-suave">DNI {resultado.dni}</span>
-                  </button>
-                </li>
+            <List disablePadding sx={{ border: 2, borderColor: "divider", borderRadius: 1, overflow: "hidden" }}>
+              {resultados.map((resultado, i) => (
+                <ListItemButton
+                  key={resultado.id}
+                  onClick={() => setAlumno(resultado)}
+                  sx={{ gap: 1, flexWrap: "wrap", py: 1.25, ...(i > 0 && { borderTop: 1, borderColor: "divider" }) }}
+                >
+                  <strong>
+                    {nombreCompleto(resultado)}
+                  </strong>
+                  <Box component="span" sx={GRIS}>
+                    DNI {resultado.dni}
+                  </Box>
+                </ListItemButton>
               ))}
-            </ul>
+            </List>
           )}
-        </div>
+        </Tarjeta>
       ) : (
-        <div className="tarjeta seccion">
-          <div className="pagina-encabezado">
-            <div>
-              <h2>
-                {alumno.apellido}, {alumno.nombre}
-              </h2>
+        <Tarjeta>
+          {/* Alumno elegido, con el estado de su cuota y su membresía; "Cambiar alumno" a la derecha. */}
+          <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: "flex-end", alignItems: "flex-start", gap: 1, mb: 2 }}>
+            <Box sx={{ mr: "auto" }}>
+              <Typography variant="h2" sx={{ mb: 1 }}>
+                {nombreCompleto(alumno)}
+              </Typography>
               {datos && (
-                <div className="pago-estado">
-                  <span className={claseEstadoCuota(datos.situacion.estado)}>
-                    {ETIQUETAS_ESTADO_CUOTA[datos.situacion.estado]}
-                  </span>
+                <Stack direction="row" sx={{ alignItems: "center", flexWrap: "wrap", gap: 1.25 }}>
+                  <Insignia tono={tonoEstadoCuota(datos.situacion.estado)}>{ETIQUETAS_ESTADO_CUOTA[datos.situacion.estado]}</Insignia>
                   {datos.situacion.vence && (
                     <span>{textoVencimiento(datos.situacion.estado, datos.situacion.vence, datos.situacion.diasRestantes)}</span>
                   )}
-                  <span className="texto-suave">
+                  <Box component="span" sx={GRIS}>
                     {datos.plan ? `Membresía: ${datos.plan.nombre} (${textoPrecioPlan(datos.plan.precioMensual)})` : "Sin membresía asignada"}
-                  </span>
-                </div>
+                  </Box>
+                </Stack>
               )}
-            </div>
-            <button type="button" className="boton-link" onClick={() => setAlumno(null)}>
+            </Box>
+            <Button size="small" onClick={() => setAlumno(null)}>
               Cambiar alumno
-            </button>
-          </div>
+            </Button>
+          </Stack>
 
           {!datos ? (
             <Cargando />
@@ -118,7 +137,7 @@ export default function PagoNuevo() {
               onCancelar={() => navigate("/membresias")}
             />
           )}
-        </div>
+        </Tarjeta>
       )}
     </section>
   );

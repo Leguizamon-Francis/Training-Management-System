@@ -1,9 +1,15 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate } from "react-router";
+import { Navigate, useNavigate } from "react-router";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import { authApi } from "../api/auth";
-import MarcaLogin from "../componentes/MarcaLogin";
-import { useSesion } from "../componentes/Sesion";
+import EnlaceSinSesion from "../componentes/EnlaceSinSesion";
 import { Flecha } from "../componentes/Iconos";
+import PantallaSinSesion from "../componentes/PantallaSinSesion";
+import { useSesion } from "../componentes/Sesion";
 
 export default function Login() {
   const { usuario, iniciarSesion, entrarDemo } = useSesion();
@@ -54,52 +60,54 @@ export default function Login() {
   }
 
   return (
-    <main className="login">
-      <form className="tarjeta login-formulario" onSubmit={enviar}>
-        <MarcaLogin />
-        <p className="texto-suave">Ingresá con tu email y contraseña.</p>
+    <PantallaSinSesion onSubmit={enviar}>
+      <Typography sx={{ color: "text.secondary" }}>Ingresá con tu email y contraseña.</Typography>
 
-        <label className="campo">
-          Email
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="username"
-            required
-            autoFocus
-          />
-        </label>
+      <TextField type="email" label="Email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required autoFocus />
+      <TextField
+        type="password"
+        label="Contraseña"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        autoComplete="current-password"
+        required
+      />
 
-        <label className="campo">
-          Contraseña
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-            required
-          />
-        </label>
+      {error && <Alert severity="error">{error}</Alert>}
 
-        {error && <p className="mensaje-error">{error}</p>}
+      <Button type="submit" variant="contained" fullWidth disabled={enviando}>
+        {enviando ? "Ingresando…" : "Ingresar"}
+      </Button>
+      <EnlaceSinSesion a="/olvide-password">¿Olvidaste tu contraseña?</EnlaceSinSesion>
 
-        <button type="submit" className="boton" disabled={enviando}>
-          {enviando ? "Ingresando…" : "Ingresar"}
-        </button>
-        <Link to="/olvide-password" className="enlace-login">
-          ¿Olvidaste tu contraseña?
-        </Link>
-
-        {demoHabilitada && (
-          <div className="login-demo">
-            <p className="texto-suave">¿Querés conocer el sistema?</p>
-            <button type="button" className="boton-demo" onClick={verDemo} disabled={enviando}>
-              VER DEMO GRATUITA<Flecha hacia="adelante" />
-            </button>
-          </div>
-        )}
-      </form>
-    </main>
+      {demoHabilitada && (
+        // "Ver demo", separado del ingreso con una línea.
+        <Box sx={{ pt: 2, borderTop: 2, borderColor: "divider", textAlign: "center" }}>
+          <Typography sx={{ color: "text.secondary", mb: 1 }}>¿Querés conocer el sistema?</Typography>
+          {/* Para quien entra por primera vez: se distingue de "Ingresar" (relleno) con el borde y el fondo suave del
+              color de marca, sin competir con él. */}
+          <Button
+            variant="outlined"
+            fullWidth
+            onClick={verDemo}
+            disabled={enviando}
+            endIcon={<Flecha hacia="adelante" />}
+            sx={{
+              py: "calc(0.75rem - 2px)",
+              bgcolor: "var(--color-primario-suave)",
+              borderColor: "primary.main",
+              fontWeight: 700,
+              letterSpacing: "0.04em",
+              "&:hover": { bgcolor: "background.paper", borderColor: "primary.main" },
+              "& .MuiButton-endIcon": { transition: "transform 0.15s" },
+              "&:hover .MuiButton-endIcon": { transform: "translateX(3px)" },
+              "@media (prefers-reduced-motion: reduce)": { "& .MuiButton-endIcon": { transition: "none" } },
+            }}
+          >
+            VER DEMO GRATUITA
+          </Button>
+        </Box>
+      )}
+    </PantallaSinSesion>
   );
 }

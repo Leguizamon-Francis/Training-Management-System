@@ -1,13 +1,28 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Stack from "@mui/material/Stack";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import { ErrorApi } from "../api/cliente";
 import { planesApi, type Plan } from "../api/planes";
+import AccionesFormulario from "../componentes/AccionesFormulario";
+import EncabezadoPagina from "../componentes/EncabezadoPagina";
+import Insignia from "../componentes/Insignia";
+import Tarjeta from "../componentes/Tarjeta";
+import Volver from "../componentes/Volver";
+import { useConfirmar } from "../componentes/Confirmar";
 import { useCarga } from "../hooks/useCarga";
+import { useEnvio } from "../hooks/useEnvio";
 import { formatearMoneda } from "../utils/formato";
 import { importeParaEditar } from "../utils/pagos";
-import { Flecha } from "../componentes/Iconos";
-import Campo from "../componentes/Campo";
-import { useConfirmar } from "../componentes/Confirmar";
 
 interface PropsEdicion {
   plan: Plan;
@@ -15,133 +30,150 @@ interface PropsEdicion {
   onCancelar: () => void;
 }
 
-// Campo para editar el precio de un plan, dentro de su fila de la tabla.
-function EdicionPrecio({ plan, onGuardado, onCancelar }: PropsEdicion) {
-  const [precio, setPrecio] = useState(Number(plan.precioMensual) > 0 ? importeParaEditar(plan.precioMensual) : "");
+// Un campo y sus botones, dentro de la fila de la tabla (para cambiar el precio o el nombre). En el celular, el campo
+// a todo el ancho y los botones debajo, a la derecha.
+function EdicionEnFila(props: {
+  valor: string;
+  onCambio: (valor: string) => void;
+  onEnviar: () => Promise<void>;
+  onCancelar: () => void;
+  ayuda: string;
+  ancho: string;
+  decimal?: boolean;
+  placeholder?: string;
+  error: string;
+}) {
   const [guardando, setGuardando] = useState(false);
-  const [error, setError] = useState("");
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    setError("");
     setGuardando(true);
+    try {
+      await props.onEnviar();
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <Stack component="form" direction="row" onSubmit={enviar} noValidate sx={{ flexWrap: "wrap", alignItems: "flex-start", justifyContent: "flex-end", gap: 1 }}>
+      <TextField
+        value={props.valor}
+        onChange={(e) => props.onCambio(e.target.value)}
+        placeholder={props.placeholder}
+        autoFocus
+        error={Boolean(props.error)}
+        helperText={props.error || undefined}
+        slotProps={{ htmlInput: { "aria-label": props.ayuda, maxLength: 60, ...(props.decimal && { inputMode: "decimal" }) } }}
+        sx={{ width: { xs: "100%", sm: props.ancho }, mr: { sm: "auto" } }}
+      />
+      <Button variant="outlined" onClick={props.onCancelar}>
+        Cancelar
+      </Button>
+      <Button type="submit" variant="contained" disabled={guardando}>
+        {guardando ? "Guardando…" : "Guardar"}
+      </Button>
+    </Stack>
+  );
+}
+
+// Precio de una membresía, editado en su fila.
+function EdicionPrecio({ plan, onGuardado, onCancelar }: PropsEdicion) {
+  const [precio, setPrecio] = useState(Number(plan.precioMensual) > 0 ? importeParaEditar(plan.precioMensual) : "");
+  const [error, setError] = useState("");
+
+  async function guardar() {
+    setError("");
     try {
       await planesApi.actualizarPrecio(plan.id, precio);
       onGuardado();
     } catch (err) {
-      setError(err instanceof ErrorApi ? err.campos.precioMensual?.[0] ?? err.message : "No se pudo guardar");
-    } finally {
-      setGuardando(false);
+      setError(err instanceof ErrorApi ? (err.campos.precioMensual?.[0] ?? err.message) : "No se pudo guardar");
     }
   }
 
   return (
-    <form className="edicion-precio" onSubmit={enviar} noValidate>
-      <input
-        inputMode="decimal"
-        value={precio}
-        onChange={(e) => setPrecio(e.target.value)}
-        placeholder="Ej.: 25.000"
-        aria-label={`Precio mensual de ${plan.nombre}`}
-        autoFocus
-      />
-      <button type="submit" className="boton" disabled={guardando}>
-        {guardando ? "Guardando…" : "Guardar"}
-      </button>
-      <button type="button" className="boton-secundario" onClick={onCancelar}>
-        Cancelar
-      </button>
-      {error && <span className="error-campo">{error}</span>}
-    </form>
+    <EdicionEnFila
+      valor={precio}
+      onCambio={setPrecio}
+      onEnviar={guardar}
+      onCancelar={onCancelar}
+      ayuda={`Precio mensual de ${plan.nombre}`}
+      ancho="10rem"
+      decimal
+      placeholder="Ej.: 25.000"
+      error={error}
+    />
   );
 }
 
-// Campo para cambiar el nombre de una membresía, dentro de su fila de la tabla.
+// Nombre de una membresía, editado en su fila.
 function EdicionNombre({ plan, onGuardado, onCancelar }: PropsEdicion) {
   const [nombre, setNombre] = useState(plan.nombre);
-  const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
 
-  async function enviar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
+  async function guardar() {
     setError("");
-    setGuardando(true);
     try {
       await planesApi.cambiarNombre(plan.id, nombre);
       onGuardado();
     } catch (err) {
-      setError(err instanceof ErrorApi ? err.campos.nombre?.[0] ?? err.message : "No se pudo guardar");
-    } finally {
-      setGuardando(false);
+      setError(err instanceof ErrorApi ? (err.campos.nombre?.[0] ?? err.message) : "No se pudo guardar");
     }
   }
 
-  return (
-    <form className="edicion-precio" onSubmit={enviar} noValidate>
-      <input
-        className="edicion-nombre"
-        value={nombre}
-        onChange={(e) => setNombre(e.target.value)}
-        maxLength={60}
-        aria-label="Nuevo nombre"
-        autoFocus
-      />
-      <button type="submit" className="boton" disabled={guardando}>
-        {guardando ? "Guardando…" : "Guardar"}
-      </button>
-      <button type="button" className="boton-secundario" onClick={onCancelar}>
-        Cancelar
-      </button>
-      {error && <span className="error-campo">{error}</span>}
-    </form>
-  );
+  return <EdicionEnFila valor={nombre} onCambio={setNombre} onEnviar={guardar} onCancelar={onCancelar} ayuda="Nuevo nombre" ancho="18rem" error={error} />;
 }
 
 // Formulario para agregar una membresía: nombre y precio mensual.
 function NuevaMembresia({ onGuardado, onCancelar }: { onGuardado: () => Promise<void>; onCancelar: () => void }) {
   const [nombre, setNombre] = useState("");
   const [precio, setPrecio] = useState("");
-  const [guardando, setGuardando] = useState(false);
-  const [error, setError] = useState("");
-  const [errores, setErrores] = useState<Record<string, string[]>>({});
+  const { guardando, error, erroresDe, enviar } = useEnvio();
 
-  async function enviar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
-    setError("");
-    setErrores({});
-    setGuardando(true);
-    try {
+
+  function guardar(evento: FormEvent<HTMLFormElement>) {
+    return enviar(evento, async () => {
       await planesApi.crear(nombre, precio);
       await onGuardado();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo guardar");
-      if (err instanceof ErrorApi) setErrores(err.campos);
-    } finally {
-      setGuardando(false);
-    }
+    });
   }
 
   return (
-    <form className="tarjeta seccion" onSubmit={enviar} noValidate>
-      <h2>Nueva membresía</h2>
-      {error && <p className="mensaje-error">{error}</p>}
-      <div className="formulario-membresia">
-        <Campo etiqueta="Nombre" obligatorio errores={errores.nombre}>
-          <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej.: Pase libre" maxLength={60} autoFocus />
-        </Campo>
-        <Campo etiqueta="Precio mensual" obligatorio errores={errores.precioMensual}>
-          <input inputMode="decimal" value={precio} onChange={(e) => setPrecio(e.target.value)} placeholder="Ej.: 25.000" />
-        </Campo>
-        <div className="acciones acciones-formulario formulario-prueba-acciones">
-          <button type="button" className="boton-secundario" onClick={onCancelar}>
+    <Tarjeta titulo="Nueva membresía">
+      <Stack component="form" spacing={2} onSubmit={guardar} noValidate>
+        {error && <Alert severity="error">{error}</Alert>}
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "2fr 1fr" }, gap: 2 }}>
+          <TextField
+            label="Nombre"
+            required
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+            placeholder="Ej.: Pase libre"
+            autoFocus
+            slotProps={{ htmlInput: { maxLength: 60 } }}
+            {...erroresDe("nombre")}
+          />
+          <TextField
+            label="Precio mensual"
+            required
+            value={precio}
+            onChange={(e) => setPrecio(e.target.value)}
+            placeholder="Ej.: 25.000"
+            slotProps={{ htmlInput: { inputMode: "decimal" } }}
+            {...erroresDe("precioMensual")}
+          />
+        </Box>
+        <AccionesFormulario>
+          <Button variant="outlined" onClick={onCancelar}>
             Cancelar
-          </button>
-          <button type="submit" className="boton" disabled={guardando}>
+          </Button>
+          <Button type="submit" variant="contained" disabled={guardando}>
             {guardando ? "Guardando…" : "Agregar"}
-          </button>
-        </div>
-      </div>
-    </form>
+          </Button>
+        </AccionesFormulario>
+      </Stack>
+    </Tarjeta>
   );
 }
 
@@ -187,88 +219,86 @@ export default function GestionPlanes() {
 
   return (
     <section>
-      <Link to="/membresias" className="volver">
-        <Flecha hacia="atras" />
-        Membresías
-      </Link>
-      {agregando ? (
-        <h1>Configurar membresías</h1>
-      ) : (
-        <div className="pagina-encabezado">
-          <h1>Configurar membresías</h1>
-          <button type="button" className="boton" onClick={() => setAgregando(true)}>
+      <Volver a="/membresias">Membresías</Volver>
+      <EncabezadoPagina titulo="Configurar membresías">
+        {!agregando && (
+          <Button variant="contained" onClick={() => setAgregando(true)}>
             + Agregar membresía
-          </button>
-        </div>
-      )}
-      <p className="texto-suave">
-        Precio mensual de cada membresía. Es el importe que se propone al cobrar la cuota (se puede cambiar en cada pago).
-        Cambiar un precio no modifica las cuotas ya cobradas. Las membresías agregadas se pueden eliminar mientras ningún
-        alumno la tenga ni haya cuotas cobradas con ella.
-      </p>
+          </Button>
+        )}
+      </EncabezadoPagina>
+      <Typography sx={{ color: "text.secondary", mb: 2 }}>
+        Precio mensual de cada membresía. Es el importe que se propone al cobrar la cuota (se puede cambiar en cada pago). Cambiar un precio no
+        modifica las cuotas ya cobradas. Las membresías agregadas se pueden eliminar mientras ningún alumno la tenga ni haya cuotas cobradas con
+        ella.
+      </Typography>
 
       {agregando && <NuevaMembresia onGuardado={agregada} onCancelar={() => setAgregando(false)} />}
 
-      {error && <p className="mensaje-error">{error}</p>}
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
 
       {planes && (
-        <div className="tabla-contenedor">
-          <table className="tabla">
-            <thead>
-              <tr>
-                <th>Membresía</th>
-                <th>Precio mensual</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {planes.map((plan) => (
-                <tr key={plan.id}>
-                  {/* El nombre se edita en la celda de la membresía (en el celular queda bajo la etiqueta "Membresía"). */}
-                  {editando?.id === plan.id && editando.campo === "nombre" ? (
-                    <td colSpan={3}>
-                      <EdicionNombre plan={plan} onGuardado={guardado} onCancelar={() => setEditando(null)} />
-                    </td>
-                  ) : (
-                    <td>
-                      <strong>{plan.nombre}</strong>
-                    </td>
-                  )}
-                  {editando?.id === plan.id ? (
-                    editando.campo === "precio" && (
-                      <td colSpan={2}>
+        <TableContainer>
+          <Table className="tabla">
+            <TableHead>
+              <TableRow>
+                <TableCell>Membresía</TableCell>
+                <TableCell>Precio mensual</TableCell>
+                <TableCell />
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {planes.map((plan) => {
+                const edicion = editando?.id === plan.id ? editando.campo : null;
+                return (
+                  <TableRow key={plan.id} hover={!edicion}>
+                    {/* El nombre se edita en la celda de la membresía (en el celular queda bajo la etiqueta "Membresía"). */}
+                    {edicion === "nombre" ? (
+                      <TableCell colSpan={3}>
+                        <EdicionNombre plan={plan} onGuardado={guardado} onCancelar={() => setEditando(null)} />
+                      </TableCell>
+                    ) : (
+                      <TableCell>
+                        <strong>{plan.nombre}</strong>
+                      </TableCell>
+                    )}
+                    {edicion === "precio" && (
+                      <TableCell colSpan={2}>
                         <EdicionPrecio plan={plan} onGuardado={guardado} onCancelar={() => setEditando(null)} />
-                      </td>
-                    )
-                  ) : (
-                    <>
-                      <td className="sin-salto">
-                        {Number(plan.precioMensual) > 0 ? (
-                          formatearMoneda(plan.precioMensual)
-                        ) : (
-                          <span className="insignia insignia-aviso">Sin precio definido</span>
-                        )}
-                      </td>
-                      <td className="sin-salto">
-                        <button type="button" className="boton-link" onClick={() => editar(plan.id, "precio")}>
-                          {Number(plan.precioMensual) > 0 ? "Cambiar precio" : "Definir precio"}
-                        </button>
-                        <button type="button" className="boton-link" onClick={() => editar(plan.id, "nombre")}>
-                          Cambiar nombre
-                        </button>
-                        {plan.modalidad === null && (
-                          <button type="button" className="boton-link peligro" onClick={() => eliminar(plan)}>
-                            Eliminar
-                          </button>
-                        )}
-                      </td>
-                    </>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                      </TableCell>
+                    )}
+                    {!edicion && (
+                      <>
+                        <TableCell className="sin-salto">
+                          {Number(plan.precioMensual) > 0 ? formatearMoneda(plan.precioMensual) : <Insignia tono="aviso">Sin precio definido</Insignia>}
+                        </TableCell>
+                        <TableCell align="right">
+                          <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: "flex-end", gap: 0.5 }}>
+                            <Button size="small" onClick={() => editar(plan.id, "precio")}>
+                              {Number(plan.precioMensual) > 0 ? "Cambiar precio" : "Definir precio"}
+                            </Button>
+                            <Button size="small" onClick={() => editar(plan.id, "nombre")}>
+                              Cambiar nombre
+                            </Button>
+                            {plan.modalidad === null && (
+                              <Button size="small" color="error" onClick={() => eliminar(plan)}>
+                                Eliminar
+                              </Button>
+                            )}
+                          </Stack>
+                        </TableCell>
+                      </>
+                    )}
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </TableContainer>
       )}
     </section>
   );

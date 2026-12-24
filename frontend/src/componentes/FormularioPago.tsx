@@ -1,15 +1,36 @@
 import { useState, type FormEvent } from "react";
-import { ErrorApi } from "../api/cliente";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import MenuItem from "@mui/material/MenuItem";
+import Radio from "@mui/material/Radio";
+import RadioGroup from "@mui/material/RadioGroup";
+import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import { pagosApi, type DatosPago, type MedioPago } from "../api/pagos";
 import type { Plan } from "../api/planes";
 import { formatearFecha, hoyComoTexto, sumarMeses } from "../utils/formato";
 import { ETIQUETAS_MEDIO, importeParaEditar } from "../utils/pagos";
-import Campo from "./Campo";
+import AccionesFormulario from "./AccionesFormulario";
+import CampoFecha from "./CampoFecha";
+import { useEnvio } from "../hooks/useEnvio";
 
 type TipoPago = DatosPago["tipo"];
 
 // Cuotas que se pueden pagar juntas (el backend tiene el mismo tope).
 const MAXIMO_CUOTAS_JUNTAS = 12;
+
+// Recuadro de los formularios de pago (registrar y corregir), dentro de la sección del alumno.
+export const RECUADRO_PAGO = { border: 2, borderColor: "divider", borderRadius: 1, p: 2, mb: 1 };
+
+// Campos de a cuatro por fila en pantallas anchas, de a dos en las medianas y uno por fila en el celular.
+export const GRILLA_PAGO = {
+  display: "grid",
+  gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" },
+  gap: 2,
+};
 
 interface Props {
   alumnoId: number;
@@ -32,9 +53,8 @@ export default function FormularioPago({ alumnoId, plan, inicioCuota, cantidadAd
   const [importe, setImporte] = useState(importeSugerido(1));
   const [cantidad, setCantidad] = useState(1);
   const [concepto, setConcepto] = useState("");
-  const [guardando, setGuardando] = useState(false);
-  const [error, setError] = useState("");
-  const [errores, setErrores] = useState<Record<string, string[]>>({});
+  const { guardando, error, setError, errores, setErrores, erroresDe, enviar } = useEnvio("No se pudo registrar el pago");
+
 
   // Al cambiar de tipo se propone el importe que corresponde.
   function cambiarTipo(nuevo: TipoPago) {
@@ -51,24 +71,13 @@ export default function FormularioPago({ alumnoId, plan, inicioCuota, cantidadAd
     setImporte(importeSugerido(nueva));
   }
 
-  async function enviar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
-    setError("");
-    setErrores({});
-    setGuardando(true);
-
+  function guardar(evento: FormEvent<HTMLFormElement>) {
     const datos: DatosPago =
       tipo === "CUOTA" ? { tipo, fecha, importe, medio, cantidad } : { tipo, fecha, importe, concepto, medio };
-
-    try {
+    return enviar(evento, async () => {
       await pagosApi.registrar(alumnoId, datos);
       onGuardado();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo registrar el pago");
-      if (err instanceof ErrorApi) setErrores(err.campos);
-    } finally {
-      setGuardando(false);
-    }
+    });
   }
 
   const sinPlan = tipo === "CUOTA" && !plan;
@@ -76,85 +85,92 @@ export default function FormularioPago({ alumnoId, plan, inicioCuota, cantidadAd
   const inicio = inicioCuota ?? (/^\d{4}-\d{2}-\d{2}$/.test(fecha) ? fecha : null);
 
   return (
-    <form className="formulario-pago formulario-registrar-pago" onSubmit={enviar} noValidate>
-      <h3>Registrar pago</h3>
-      {error && <p className="mensaje-error">{error}</p>}
+    <Stack component="form" spacing={2} onSubmit={guardar} noValidate sx={RECUADRO_PAGO}>
+      <Typography variant="h2" component="h3" sx={{ fontSize: "1rem" }}>
+        Registrar pago
+      </Typography>
+      {error && <Alert severity="error">{error}</Alert>}
 
-      <div className="opciones-tipo" role="radiogroup" aria-label="Tipo de pago">
-        <label>
-          <input type="radio" checked={tipo === "CUOTA"} onChange={() => cambiarTipo("CUOTA")} />
-          Cuota mensual
-        </label>
-        <label>
-          <input type="radio" checked={tipo === "OTRO"} onChange={() => cambiarTipo("OTRO")} />
-          Otro concepto
-        </label>
-      </div>
+      <RadioGroup row aria-label="Tipo de pago" value={tipo} onChange={(e) => cambiarTipo(e.target.value as TipoPago)}>
+        <FormControlLabel value="CUOTA" control={<Radio />} label="Cuota mensual" />
+        <FormControlLabel value="OTRO" control={<Radio />} label="Otro concepto" />
+      </RadioGroup>
 
       {sinPlan && (
-        <p className="mensaje-error">
-          El alumno no tiene una membresía asignada. Asignásela desde su ficha (Membresía) para registrar cuotas.
-        </p>
+        <Alert severity="error">El alumno no tiene una membresía asignada. Asignásela desde su ficha (Membresía) para registrar cuotas.</Alert>
       )}
 
-      <div className="grilla grilla-pago">
-        <Campo etiqueta="Fecha de pago" obligatorio errores={errores.fecha}>
-          <input type="date" value={fecha} max={hoyComoTexto()} onChange={(e) => setFecha(e.target.value)} />
-        </Campo>
-        <Campo etiqueta="Medio de pago" obligatorio errores={errores.medio}>
-          <select value={medio} onChange={(e) => setMedio(e.target.value as MedioPago)}>
-            {Object.entries(ETIQUETAS_MEDIO).map(([valor, etiqueta]) => (
-              <option key={valor} value={valor}>
-                {etiqueta}
-              </option>
-            ))}
-          </select>
-        </Campo>
-
-        {tipo === "CUOTA" && (
-          <Campo etiqueta="Cantidad de cuotas" obligatorio errores={errores.cantidad}>
-            <select value={cantidad} onChange={(e) => cambiarCantidad(Number(e.target.value))}>
-              {Array.from({ length: MAXIMO_CUOTAS_JUNTAS }, (_, i) => i + 1).map((numero) => (
-                <option key={numero} value={numero}>
-                  {numero === 1 ? "1 cuota" : `${numero} cuotas`}
-                </option>
-              ))}
-            </select>
-          </Campo>
-        )}
-
-        {tipo === "OTRO" && (
-          <Campo etiqueta="Concepto" obligatorio errores={errores.concepto}>
-            <input value={concepto} onChange={(e) => setConcepto(e.target.value)} placeholder="Ej.: remera, evaluación extra" />
-          </Campo>
-        )}
-
-        <Campo
-          etiqueta={tipo === "OTRO" ? "Importe" : varias ? "Importe total" : "Importe de la cuota"}
+      <Box sx={GRILLA_PAGO}>
+        <CampoFecha
+          etiqueta="Fecha de pago"
           obligatorio
-          errores={errores.importe}
-        >
-          <input inputMode="decimal" value={importe} onChange={(e) => setImporte(e.target.value)} placeholder="Ej.: 25.000" />
-        </Campo>
-      </div>
+          valor={fecha}
+          onCambio={setFecha}
+          max={hoyComoTexto()}
+          error={Boolean(errores.fecha?.length)}
+          ayuda={errores.fecha?.join(" ")}
+        />
+        <TextField select label="Medio de pago" required value={medio} onChange={(e) => setMedio(e.target.value as MedioPago)} {...erroresDe("medio")}>
+          {Object.entries(ETIQUETAS_MEDIO).map(([valor, etiqueta]) => (
+            <MenuItem key={valor} value={valor}>
+              {etiqueta}
+            </MenuItem>
+          ))}
+        </TextField>
+
+        {tipo === "CUOTA" ? (
+          <TextField
+            select
+            label="Cantidad de cuotas"
+            required
+            value={cantidad}
+            onChange={(e) => cambiarCantidad(Number(e.target.value))}
+            {...erroresDe("cantidad")}
+          >
+            {Array.from({ length: MAXIMO_CUOTAS_JUNTAS }, (_, i) => i + 1).map((numero) => (
+              <MenuItem key={numero} value={numero}>
+                {numero === 1 ? "1 cuota" : `${numero} cuotas`}
+              </MenuItem>
+            ))}
+          </TextField>
+        ) : (
+          <TextField
+            label="Concepto"
+            required
+            value={concepto}
+            onChange={(e) => setConcepto(e.target.value)}
+            placeholder="Ej.: remera, evaluación extra"
+            {...erroresDe("concepto")}
+          />
+        )}
+
+        <TextField
+          label={tipo === "OTRO" ? "Importe" : varias ? "Importe total" : "Importe de la cuota"}
+          required
+          value={importe}
+          onChange={(e) => setImporte(e.target.value)}
+          placeholder="Ej.: 25.000"
+          slotProps={{ htmlInput: { inputMode: "decimal" } }}
+          {...erroresDe("importe")}
+        />
+      </Box>
 
       {tipo === "CUOTA" && inicio && (
-        <p className="texto-suave">
-          {varias ? `Las ${cantidad} cuotas cubren` : "La cuota cubre"} del {formatearFecha(inicio)} al{" "}
-          {formatearFecha(sumarMeses(inicio, cantidad))}.
+        <Typography sx={{ color: "text.secondary" }}>
+          {varias ? `Las ${cantidad} cuotas cubren` : "La cuota cubre"} del {formatearFecha(inicio)} al {formatearFecha(sumarMeses(inicio, cantidad))}.
           {cantidadAdeudadas > 1 &&
             ` Debe ${cantidadAdeudadas} cuotas: ${varias ? `estos pagos cubren las ${Math.min(cantidad, cantidadAdeudadas)} más viejas` : "este pago cubre la más vieja"}.`}
-        </p>
+        </Typography>
       )}
 
-      <div className="acciones acciones-formulario">
-        <button type="submit" className="boton" disabled={guardando || sinPlan}>
-          {guardando ? "Guardando…" : varias ? `Registrar ${cantidad} cuotas` : "Registrar pago"}
-        </button>
-        <button type="button" className="boton-secundario" onClick={onCancelar}>
+      <AccionesFormulario>
+        <Button variant="outlined" onClick={onCancelar}>
           Cancelar
-        </button>
-      </div>
-    </form>
+        </Button>
+        <Button type="submit" variant="contained" disabled={guardando || sinPlan}>
+          {guardando ? "Guardando…" : varias ? `Registrar ${cantidad} cuotas` : "Registrar pago"}
+        </Button>
+      </AccionesFormulario>
+    </Stack>
   );
 }

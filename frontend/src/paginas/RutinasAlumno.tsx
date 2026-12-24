@@ -1,14 +1,22 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
 import { alumnosApi } from "../api/alumnos";
 import { rutinasApi, type Rutina } from "../api/rutinas";
+import AccionesFormulario from "../componentes/AccionesFormulario";
 import Cargando from "../componentes/Cargando";
+import EnlaceDiscreto from "../componentes/EnlaceDiscreto";
 import ListaRutinas from "../componentes/ListaRutinas";
 import OpcionesModelo from "../componentes/OpcionesModelo";
+import Tarjeta from "../componentes/Tarjeta";
 import VolverAlumno from "../componentes/VolverAlumno";
 import { useCarga } from "../hooks/useCarga";
 import { formatearFechaHora } from "../utils/formato";
 import { useConfirmar } from "../componentes/Confirmar";
+import { nombreCompleto } from "../utils/alumnos";
 
 export default function RutinasAlumno() {
   const confirmar = useConfirmar();
@@ -49,41 +57,46 @@ export default function RutinasAlumno() {
     <section>
       <VolverAlumno alumno={alumno} a={desdeInicio ? "/" : "/rutinas"} texto={desdeInicio ? "Inicio" : "Rutinas"} />
 
-      <div className="pagina-encabezado">
-        <div>
-          <h1>
-            {alumno.apellido}, {alumno.nombre}
-          </h1>
-          <Link to={`/alumnos/${alumno.id}`}>Ver ficha del alumno</Link>
-        </div>
+      {/* Nombre y "Ver ficha" a la izquierda; "Nueva rutina" a la derecha (si no entra, baja, pero a la derecha). */}
+      <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: "flex-end", alignItems: "flex-start", gap: 2, mb: 2 }}>
+        <Stack sx={{ mr: "auto", alignItems: "flex-start" }}>
+          <Typography variant="h1">
+            {nombreCompleto(alumno)}
+          </Typography>
+          <EnlaceDiscreto a={`/alumnos/${alumno.id}`}>Ver ficha del alumno</EnlaceDiscreto>
+        </Stack>
         {!eligiendoTipo && (
-          <button type="button" className="boton" onClick={() => setEligiendoTipo(true)}>
+          <Button variant="contained" onClick={() => setEligiendoTipo(true)}>
             Nueva rutina
-          </button>
+          </Button>
         )}
-      </div>
+      </Stack>
 
-      {error && <p className="mensaje-error">{error}</p>}
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
 
       {/* Al crear una rutina se elige el modelo y se abre su planilla */}
       {eligiendoTipo && (
-        <div className="tarjeta seccion">
-          <h2>Elegí el modelo de rutina</h2>
+        <Tarjeta titulo="Elegí el modelo de rutina">
           <OpcionesModelo onElegir={(tipo) => navigate(`/rutinas/${alumno.id}/nueva?tipo=${tipo}`, { state: origen })} />
-          <button type="button" className="boton-secundario" onClick={() => setEligiendoTipo(false)}>
-            Cancelar
-          </button>
-        </div>
+          <AccionesFormulario>
+            <Button variant="outlined" onClick={() => setEligiendoTipo(false)}>
+              Cancelar
+            </Button>
+          </AccionesFormulario>
+        </Tarjeta>
       )}
 
-      <div className="tarjeta seccion">
-        <h2>Rutinas</h2>
+      <Tarjeta titulo="Rutinas">
         {rutinas.length === 0 ? (
-          <p className="texto-suave">Todavía no tiene rutinas.</p>
+          <Typography sx={{ color: "text.secondary" }}>Todavía no tiene rutinas.</Typography>
         ) : (
           <ListaRutinas rutinas={rutinas} alumno={alumno} onEliminar={eliminar} />
         )}
-      </div>
+      </Tarjeta>
     </section>
   );
 }

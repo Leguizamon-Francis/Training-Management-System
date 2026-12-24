@@ -1,15 +1,29 @@
-import { Link, useParams } from "react-router";
+import { Link as RouterLink, useParams } from "react-router";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Link from "@mui/material/Link";
+import Stack from "@mui/material/Stack";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import Typography from "@mui/material/Typography";
 import { alumnosApi } from "../api/alumnos";
 import { evaluacionesApi } from "../api/evaluaciones";
 import BotonVerTodos from "../componentes/BotonVerTodos";
 import Cargando from "../componentes/Cargando";
+import EnlaceDiscreto from "../componentes/EnlaceDiscreto";
 import GraficoEvolucion from "../componentes/GraficoEvolucion";
 import ProximaEvaluacion from "../componentes/ProximaEvaluacion";
+import Tarjeta from "../componentes/Tarjeta";
 import VolverAlumno from "../componentes/VolverAlumno";
 import { useCarga } from "../hooks/useCarga";
 import { useListaCorta } from "../hooks/useListaCorta";
 import { armarGraficos } from "../utils/evaluaciones";
 import { formatearFecha } from "../utils/formato";
+import { nombreCompleto } from "../utils/alumnos";
 
 // Evaluaciones de un alumno: gráficos de evolución por prueba y lista de evaluaciones realizadas.
 export default function AlumnoEvaluaciones() {
@@ -29,72 +43,88 @@ export default function AlumnoEvaluaciones() {
     <section>
       <VolverAlumno alumno={alumno} a="/evaluaciones" texto="Evaluaciones" />
 
-      <div className="pagina-encabezado">
-        <div>
-          <h1>
-            {alumno.apellido}, {alumno.nombre}
-          </h1>
-          <Link to={`/alumnos/${alumnoId}`}>Ver ficha del alumno</Link>
-        </div>
-        <div className="acciones">
+      {/* Nombre y "Ver ficha" a la izquierda; los botones a la derecha (si no entran, bajan, pero a la derecha). */}
+      <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: "flex-end", alignItems: "flex-start", gap: 2, mb: 1 }}>
+        <Stack sx={{ mr: "auto", alignItems: "flex-start" }}>
+          <Typography variant="h1">
+            {nombreCompleto(alumno)}
+          </Typography>
+          <EnlaceDiscreto a={`/alumnos/${alumnoId}`}>Ver ficha del alumno</EnlaceDiscreto>
+        </Stack>
+        <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: "flex-end", gap: 1 }}>
           {evaluaciones.length > 0 && (
-            <a data-no-en-demo href={evaluacionesApi.urlReporte(alumnoId)} className="boton-secundario">
+            <Button variant="outlined" href={evaluacionesApi.urlReporte(alumnoId)} data-no-en-demo>
               Generar reporte
-            </a>
+            </Button>
           )}
-          <Link to={`/evaluaciones/alumnos/${alumnoId}/nueva`} className="boton">
+          <Button variant="contained" component={RouterLink} to={`/evaluaciones/alumnos/${alumnoId}/nueva`}>
             Nueva evaluación
-          </Link>
-        </div>
-      </div>
+          </Button>
+        </Stack>
+      </Stack>
 
       <ProximaEvaluacion datos={proximaEvaluacion} discreta />
 
       {evaluaciones.length === 0 ? (
-        <p className="texto-suave">Todavía no tiene evaluaciones.</p>
+        <Typography sx={{ color: "text.secondary" }}>Todavía no tiene evaluaciones.</Typography>
       ) : (
         <>
-          <div className="titulo-evolucion">
-            <h2>Evolución</h2>
-            <p className="texto-suave texto-chico">
+          {/* "Evolución" con la ayuda de los gráficos en la misma línea, a la derecha. */}
+          <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline", gap: "0.25rem 1rem", mb: 2 }}>
+            <Typography variant="h2" sx={{ fontSize: "1.5rem" }}>
+              Evolución
+            </Typography>
+            <Typography sx={{ color: "text.secondary", fontSize: "0.9rem" }}>
               <span className="solo-mouse">Pasá el mouse sobre un punto para ver su fecha y valor.</span>
               <span className="solo-tactil">Tocá un punto para ver su fecha y valor.</span>
-            </p>
-          </div>
-          <div className="graficos">
+            </Typography>
+          </Stack>
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(23.75rem, 100%), 1fr))",
+              gap: 2,
+              mb: 2,
+            }}
+          >
             {armarGraficos(evaluaciones).map((grafico) => (
               <GraficoEvolucion key={grafico.pruebaId} datos={grafico} />
             ))}
-          </div>
+          </Box>
 
-          <div className="tarjeta seccion">
-            <h2>Evaluaciones realizadas</h2>
-            <div className="tabla-contenedor">
-              <table className="tabla">
-                <thead>
-                  <tr>
-                    <th>N°</th>
-                    <th>Fecha</th>
-                    <th>Observaciones</th>
-                  </tr>
-                </thead>
-                <tbody>
+          <Tarjeta titulo="Evaluaciones realizadas">
+            <TableContainer>
+              <Table className="tabla">
+                <TableHead>
+                  <TableRow>
+                    <TableCell>N°</TableCell>
+                    <TableCell>Fecha</TableCell>
+                    <TableCell>Observaciones</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
                   {lista.visibles.map((evaluacion) => (
-                    <tr key={evaluacion.id}>
-                      <td className="sin-salto">
-                        <Link to={`/evaluaciones/${evaluacion.id}`} className="enlace-fila">
+                    <TableRow key={evaluacion.id} hover>
+                      <TableCell className="sin-salto">
+                        <Link component={RouterLink} to={`/evaluaciones/${evaluacion.id}`} className="enlace-fila">
                           Evaluación {evaluacion.idEvaluacion}
                         </Link>
-                      </td>
-                      <td className="sin-salto">{formatearFecha(evaluacion.fecha)}</td>
-                      <td className="texto-recortado">{evaluacion.observaciones ?? <span className="texto-suave">—</span>}</td>
-                    </tr>
+                      </TableCell>
+                      <TableCell className="sin-salto">{formatearFecha(evaluacion.fecha)}</TableCell>
+                      <TableCell className="texto-recortado">
+                        {evaluacion.observaciones ?? (
+                          <Box component="span" sx={{ color: "text.secondary" }}>
+                            —
+                          </Box>
+                        )}
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </TableBody>
+              </Table>
+            </TableContainer>
             <BotonVerTodos lista={lista} femenino />
-          </div>
+          </Tarjeta>
         </>
       )}
     </section>

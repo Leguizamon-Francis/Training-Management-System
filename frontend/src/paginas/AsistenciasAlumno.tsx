@@ -1,15 +1,26 @@
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
+import Box from "@mui/material/Box";
+import List from "@mui/material/List";
+import ListItem from "@mui/material/ListItem";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
 import { alumnosApi } from "../api/alumnos";
 import { asistenciasApi } from "../api/asistencias";
 import BotonVerTodos from "../componentes/BotonVerTodos";
 import Cargando from "../componentes/Cargando";
+import EnlaceDiscreto from "../componentes/EnlaceDiscreto";
+import Tarjeta from "../componentes/Tarjeta";
+import TarjetaIndicador from "../componentes/TarjetaIndicador";
 import VolverAlumno from "../componentes/VolverAlumno";
 import { useCarga } from "../hooks/useCarga";
 import { useListaCorta } from "../hooks/useListaCorta";
 import { formatearFecha } from "../utils/formato";
+import { nombreCompleto } from "../utils/alumnos";
 
+// "Martes" (con mayúscula).
 function diaDeLaSemana(fecha: string) {
-  return new Date(`${fecha}T12:00:00`).toLocaleDateString("es-AR", { weekday: "long" });
+  const dia = new Date(`${fecha}T12:00:00`).toLocaleDateString("es-AR", { weekday: "long" });
+  return dia.charAt(0).toUpperCase() + dia.slice(1);
 }
 
 export default function AsistenciasAlumno() {
@@ -28,44 +39,41 @@ export default function AsistenciasAlumno() {
     <section>
       <VolverAlumno alumno={alumno} a="/asistencias" texto="Asistencias" />
 
-      <div className="pagina-encabezado">
-        <div>
-          <h1>
-            {alumno.apellido}, {alumno.nombre}
-          </h1>
-          <Link to={`/alumnos/${alumno.id}`}>Ver ficha del alumno</Link>
-        </div>
-      </div>
+      <Stack sx={{ alignItems: "flex-start", mb: 2 }}>
+        <Typography variant="h1">
+          {nombreCompleto(alumno)}
+        </Typography>
+        <EnlaceDiscreto a={`/alumnos/${alumno.id}`}>Ver ficha del alumno</EnlaceDiscreto>
+      </Stack>
 
-      <div className="indicadores">
-        <div className="tarjeta indicador">
-          <span className="indicador-etiqueta">Este mes</span>
-          <strong className="indicador-valor">{historial.esteMes}</strong>
-        </div>
-        <div className="tarjeta indicador">
-          <span className="indicador-etiqueta">En total</span>
-          <strong className="indicador-valor">{historial.total}</strong>
-        </div>
-      </div>
+      <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 1.5, mb: 2, maxWidth: "40rem" }}>
+        <TarjetaIndicador etiqueta="Este mes" valor={historial.esteMes} />
+        <TarjetaIndicador etiqueta="En total" valor={historial.total} />
+      </Box>
 
-      <div className="tarjeta seccion">
-        <h2>Historial</h2>
+      <Tarjeta titulo="Historial">
         {historial.fechas.length === 0 ? (
-          <p className="texto-suave">Todavía no tiene asistencias registradas.</p>
+          <Typography sx={{ color: "text.secondary" }}>Todavía no tiene asistencias registradas.</Typography>
         ) : (
           <>
-            <ul className="lista-panel">
+            <List disablePadding>
               {lista.visibles.map((fecha) => (
-                <li key={fecha}>
+                <ListItem
+                  key={fecha}
+                  disableGutters
+                  sx={{ justifyContent: "space-between", gap: 2, py: 1.25, borderTop: 2, borderColor: "divider" }}
+                >
                   <span>{formatearFecha(fecha)}</span>
-                  <span className="texto-suave primera-mayuscula">{diaDeLaSemana(fecha)}</span>
-                </li>
+                  <Typography component="span" sx={{ color: "text.secondary" }}>
+                    {diaDeLaSemana(fecha)}
+                  </Typography>
+                </ListItem>
               ))}
-            </ul>
+            </List>
             <BotonVerTodos lista={lista} femenino />
           </>
         )}
-      </div>
+      </Tarjeta>
     </section>
   );
 }

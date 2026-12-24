@@ -1,14 +1,36 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link as RouterLink } from "react-router";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Link from "@mui/material/Link";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import { asistenciasApi } from "../api/asistencias";
 import BotonVerTodos from "../componentes/BotonVerTodos";
 import Cargando from "../componentes/Cargando";
+import ListaNombres from "../componentes/ListaNombres";
+import PieLista from "../componentes/PieLista";
+import Tarjeta from "../componentes/Tarjeta";
+import TarjetaIndicador from "../componentes/TarjetaIndicador";
 import { useCarga } from "../hooks/useCarga";
 import { ALUMNOS_POR_LISTA, useListaCorta } from "../hooks/useListaCorta";
 import { coincideBusqueda, formatearFecha, hoyComoTexto, nombreDelMes } from "../utils/formato";
+import { nombreCompleto } from "../utils/alumnos";
 
 // Cuántos alumnos muestra "Alumnos con más asistencias".
 const CANTIDAD_MAS_ASISTENCIAS = 3;
+
+// El nombre del mes con mayúscula ("Diciembre de 2026").
+function mesConMayuscula(mes: string) {
+  const texto = nombreDelMes(mes);
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
 
 // Reportes de asistencia del mes en curso y lista de alumnos: al entrar a uno se ve su historial.
 export default function Asistencias() {
@@ -31,150 +53,144 @@ export default function Asistencias() {
 
   return (
     <section>
-      <h1>Asistencias</h1>
-      <p className="texto-suave primera-mayuscula">{nombreDelMes(mes)}</p>
+      <Typography variant="h1">Asistencias</Typography>
+      <Typography sx={{ color: "text.secondary", mb: 2 }}>{mesConMayuscula(mes)}</Typography>
 
       {!resumen ? (
         <Cargando error={error} />
       ) : (
         <>
-          <div className="indicadores indicadores-compactos">
-            <button
-              type="button"
-              className={`tarjeta indicador${abierto === "hoy" ? " activo" : ""}`}
-              aria-expanded={abierto === "hoy"}
+          {/* Dos cuadros que abren su lista debajo. En el celular, uno debajo del otro: de a dos no entran los nombres largos. */}
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" }, gap: 1.5, mb: 2, maxWidth: "40rem" }}>
+            <TarjetaIndicador
+              etiqueta="Asistencias de hoy"
+              valor={vinieronHoy?.length ?? "…"}
+              activo={abierto === "hoy"}
               onClick={() => alternar("hoy")}
-            >
-              <span className="indicador-etiqueta">Asistencias de hoy</span>
-              <strong className="indicador-valor">{vinieronHoy?.length ?? "…"}</strong>
-            </button>
+            />
             {/* El ranking es del mes en curso; el cuadro muestra al primero. */}
-            <button
-              type="button"
-              className={`tarjeta indicador${abierto === "masAsistencias" ? " activo" : ""}`}
-              aria-expanded={abierto === "masAsistencias"}
+            <TarjetaIndicador
+              etiqueta="Alumnos con más asistencias"
+              activo={abierto === "masAsistencias"}
               onClick={() => alternar("masAsistencias")}
             >
-              <span className="indicador-etiqueta">Alumnos con más asistencias</span>
-              <strong className="indicador-valor indicador-valor-texto">
+              <Typography component="strong" sx={{ mt: "auto", fontSize: "1.1rem", fontWeight: 700, lineHeight: 1.3 }}>
                 {masAsistencias[0] ? `${masAsistencias[0].apellido}, ${masAsistencias[0].nombre}` : "—"}
-              </strong>
-            </button>
-          </div>
+              </Typography>
+            </TarjetaIndicador>
+          </Box>
 
           {abierto === "masAsistencias" && (
-            <div className="tarjeta seccion">
-              <h2 className="primera-mayuscula">Más asistencias en {nombreDelMes(mes)}</h2>
+            <Tarjeta titulo={`Más asistencias en ${nombreDelMes(mes)}`}>
               {masAsistencias.length === 0 ? (
-                <p className="texto-suave">Todavía no hay asistencias en este mes.</p>
+                <Typography sx={{ color: "text.secondary" }}>Todavía no hay asistencias en este mes.</Typography>
               ) : (
-                <ul className="lista-panel">
-                  {masAsistencias.map((alumno) => (
-                    <li key={alumno.id}>
-                      <Link to={`/asistencias/${alumno.id}`}>
-                        {alumno.apellido}, {alumno.nombre}
-                      </Link>
-                      <span className="texto-suave">
-                        {alumno.cantidad} {alumno.cantidad === 1 ? "asistencia" : "asistencias"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <ListaNombres
+                  filas={masAsistencias.map((alumno) => ({
+                    clave: alumno.id,
+                    a: `/asistencias/${alumno.id}`,
+                    nombre: `${nombreCompleto(alumno)}`,
+                    detalle: `${alumno.cantidad} ${alumno.cantidad === 1 ? "asistencia" : "asistencias"}`,
+                  }))}
+                />
               )}
-            </div>
+            </Tarjeta>
           )}
 
           {abierto === "hoy" && vinieronHoy && (
-            <div className="tarjeta seccion">
-              <h2>Vinieron hoy</h2>
+            <Tarjeta titulo="Vinieron hoy">
               {vinieronHoy.length === 0 ? (
-                <p className="texto-suave">Todavía no se registró ninguna asistencia hoy.</p>
+                <Typography sx={{ color: "text.secondary" }}>Todavía no se registró ninguna asistencia hoy.</Typography>
               ) : (
-                <ul className="lista-panel">
-                  {vinieronHoy.map((alumno) => (
-                    <li key={alumno.id}>
-                      <Link to={`/asistencias/${alumno.id}`}>
-                        {alumno.apellido}, {alumno.nombre}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                <ListaNombres
+                  filas={vinieronHoy.map((alumno) => ({
+                    clave: alumno.id,
+                    a: `/asistencias/${alumno.id}`,
+                    nombre: `${nombreCompleto(alumno)}`,
+                    detalle: null,
+                  }))}
+                />
               )}
-            </div>
+            </Tarjeta>
           )}
 
-          <div className="tarjeta seccion">
-            <h2>Sin venir hace más de {resumen.diasAvisoSinVenir} días</h2>
+          <Tarjeta titulo={`Sin venir hace más de ${resumen.diasAvisoSinVenir} días`}>
             {resumen.sinVenir.length === 0 ? (
-              <p className="texto-suave">No hay alumnos en esta situación.</p>
+              <Typography sx={{ color: "text.secondary" }}>No hay alumnos en esta situación.</Typography>
             ) : (
-              <ul className="lista-panel">
-                {resumen.sinVenir.map((alumno) => (
-                  <li key={alumno.id}>
-                    <Link to={`/asistencias/${alumno.id}`}>
-                      {alumno.apellido}, {alumno.nombre}
-                    </Link>
-                    <span className="texto-suave">
-                      Hace {alumno.diasSinVenir} días (última: {formatearFecha(alumno.ultimaAsistencia)})
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <ListaNombres
+                filas={resumen.sinVenir.map((alumno) => ({
+                  clave: alumno.id,
+                  a: `/asistencias/${alumno.id}`,
+                  nombre: `${nombreCompleto(alumno)}`,
+                  detalle: `Hace ${alumno.diasSinVenir} días (última: ${formatearFecha(alumno.ultimaAsistencia)})`,
+                }))}
+              />
             )}
-          </div>
+          </Tarjeta>
 
-          <div className="filtros filtros-simple">
-            <input
-              type="search"
-              placeholder="Buscar alumno"
-              value={buscar}
-              onChange={(e) => setBuscar(e.target.value)}
-              aria-label="Buscar alumno"
-            />
-          </div>
-
-          {error && <p className="mensaje-error">{error}</p>}
+          <TextField
+            type="search"
+            placeholder="Buscar alumno"
+            value={buscar}
+            onChange={(e) => setBuscar(e.target.value)}
+            slotProps={{ htmlInput: { "aria-label": "Buscar alumno" } }}
+            sx={{ width: "100%", maxWidth: "26.25rem", mb: 2 }}
+          />
 
           {visibles.length === 0 ? (
-            <p className="texto-suave">No hay alumnos que coincidan.</p>
+            <Typography sx={{ color: "text.secondary", mb: 2 }}>No hay alumnos que coincidan.</Typography>
           ) : (
-            <div className="tabla-contenedor">
-              <table className="tabla">
-                <thead>
-                  <tr>
-                    <th>Alumno</th>
-                    <th className="numero">Asistencias del mes</th>
-                    <th className="numero">Por semana</th>
-                    <th>Última asistencia</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {lista.visibles.map((alumno) => (
-                    <tr key={alumno.id}>
-                      <td>
-                        <Link to={`/asistencias/${alumno.id}`} className="enlace-fila">
-                          {alumno.apellido}, {alumno.nombre}
-                        </Link>
-                        {!alumno.activo && <span className="texto-suave"> (inactivo)</span>}
-                      </td>
-                      <td className="numero">{alumno.cantidad}</td>
-                      <td className="numero">{alumno.promedioSemanal.toLocaleString("es-AR")}</td>
-                      <td className="sin-salto">
-                        {alumno.ultimaAsistencia ? formatearFecha(alumno.ultimaAsistencia) : <span className="texto-suave">—</span>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <>
+              <TableContainer>
+                <Table className="tabla">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Alumno</TableCell>
+                      <TableCell className="numero">Asistencias del mes</TableCell>
+                      <TableCell className="numero">Por semana</TableCell>
+                      <TableCell>Última asistencia</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {lista.visibles.map((alumno) => (
+                      <TableRow key={alumno.id} hover>
+                        <TableCell>
+                          <Link component={RouterLink} to={`/asistencias/${alumno.id}`} className="enlace-fila">
+                            {nombreCompleto(alumno)}
+                          </Link>
+                          {!alumno.activo && (
+                            <Box component="span" sx={{ color: "text.secondary" }}>
+                              {" "}
+                              (inactivo)
+                            </Box>
+                          )}
+                        </TableCell>
+                        <TableCell className="numero">{alumno.cantidad}</TableCell>
+                        <TableCell className="numero">{alumno.promedioSemanal.toLocaleString("es-AR")}</TableCell>
+                        <TableCell className="sin-salto">
+                          {alumno.ultimaAsistencia ? (
+                            formatearFecha(alumno.ultimaAsistencia)
+                          ) : (
+                            <Box component="span" sx={{ color: "text.secondary" }}>
+                              —
+                            </Box>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
               <BotonVerTodos lista={lista} textoCerrar="Ver menos" />
-            </div>
+            </>
           )}
 
-          <div className="pie-lista">
-            <Link to="/asistencias/registrar" className="boton">
+          <PieLista>
+            <Button variant="contained" component={RouterLink} to="/asistencias/registrar">
               Registrar asistencia
-            </Link>
-          </div>
+            </Button>
+          </PieLista>
         </>
       )}
     </section>

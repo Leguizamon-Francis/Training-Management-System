@@ -1,15 +1,28 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link as RouterLink, useNavigate, useParams } from "react-router";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import ListSubheader from "@mui/material/ListSubheader";
+import MenuItem from "@mui/material/MenuItem";
+import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import { alumnosApi } from "../api/alumnos";
 import { ErrorApi } from "../api/cliente";
 import { evaluacionesApi, type DatosEvaluacion, type DatosResultado, type Evaluacion, type OrigenResultado } from "../api/evaluaciones";
 import { pruebasApi, type CategoriaPrueba, type Prueba } from "../api/pruebas";
-import Campo from "../componentes/Campo";
+import AccionesFormulario from "../componentes/AccionesFormulario";
+import CampoFecha from "../componentes/CampoFecha";
 import Cargando from "../componentes/Cargando";
+import Tarjeta from "../componentes/Tarjeta";
+import Volver from "../componentes/Volver";
 import { useCarga } from "../hooks/useCarga";
 import { ETIQUETAS_CATEGORIA, ETIQUETAS_ORIGEN } from "../utils/evaluaciones";
+import { mostrarErrores } from "../utils/errores";
 import { hoyComoTexto } from "../utils/formato";
-import { Flecha } from "../componentes/Iconos";
+import { nombreCompleto } from "../utils/alumnos";
+
 
 // Una fila del formulario = una prueba. En las que se miden por lado, la fila tiene un valor para cada lado
 // y al guardar se convierte en dos resultados (izquierdo y derecho). "valor" es el de las demás pruebas; en
@@ -196,66 +209,113 @@ export default function EvaluacionFormulario() {
 
   const categorias = Object.keys(ETIQUETAS_CATEGORIA) as CategoriaPrueba[];
 
+  // Opciones de "Test", agrupadas por categoría. El menú de MUI necesita una lista plana (sin <optgroup>): cada
+  // categoría es un título (ListSubheader) seguido de sus tests.
+  function opcionesDeTest(fila: FilaResultado) {
+    return categorias.flatMap((categoria) => {
+      // Las inactivas solo aparecen si ya estaban elegidas en esta fila.
+      const opciones = pruebas.filter((p) => p.categoria === categoria && (p.activa || String(p.id) === fila.pruebaId));
+      if (opciones.length === 0) return [];
+      return [
+        <ListSubheader key={categoria}>{ETIQUETAS_CATEGORIA[categoria]}</ListSubheader>,
+        ...opciones.map((prueba) => (
+          <MenuItem key={prueba.id} value={String(prueba.id)}>
+            {prueba.nombre}
+          </MenuItem>
+        )),
+      ];
+    });
+  }
+
   return (
     <section>
-      <Link to={volverA} className="volver">
-        <Flecha hacia="atras" />
-        {evaluacionId ? `Evaluación n° ${numero ?? ""}` : alumno ? `${alumno.apellido}, ${alumno.nombre}` : "Evaluaciones"}
-      </Link>
-      <h1>{evaluacionId ? `Editar evaluación n° ${numero ?? ""}` : "Nueva evaluación"}</h1>
+      <Volver a={volverA}>
+        {evaluacionId ? `Evaluación n° ${numero ?? ""}` : alumno ? `${nombreCompleto(alumno)}` : "Evaluaciones"}
+      </Volver>
+      <Typography variant="h1" sx={{ mb: 2 }}>
+        {evaluacionId ? `Editar evaluación n° ${numero ?? ""}` : "Nueva evaluación"}
+      </Typography>
 
-      {error && <p className="mensaje-error">{error}</p>}
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
 
-      <form className="formulario-evaluacion" onSubmit={enviar} noValidate>
-        <div className="tarjeta seccion fecha-y-observaciones">
-          <Campo etiqueta="Fecha" obligatorio errores={errores.fecha}>
-            <input type="date" value={fecha} max={hoyComoTexto()} onChange={(e) => setFecha(e.target.value)} />
-          </Campo>
-          <Campo etiqueta="Observaciones" errores={errores.observaciones}>
-            <input value={observaciones} onChange={(e) => setObservaciones(e.target.value)} />
-          </Campo>
-        </div>
+      <form onSubmit={enviar} noValidate>
+        {/* Fecha (angosta, del ancho de la fecha) y Observaciones en la misma fila; en el celular, una debajo de la otra. */}
+        <Tarjeta>
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "minmax(11rem, 14rem) 1fr" }, gap: 2 }}>
+            <CampoFecha
+              etiqueta="Fecha"
+              obligatorio
+              valor={fecha}
+              onCambio={setFecha}
+              max={hoyComoTexto()}
+              error={Boolean(errores.fecha?.length)}
+              ayuda={errores.fecha?.join(" ")}
+            />
+            <TextField
+              label="Observaciones"
+              value={observaciones}
+              onChange={(e) => setObservaciones(e.target.value)}
+              {...mostrarErrores(errores.observaciones)}
+            />
+          </Box>
+        </Tarjeta>
 
-        <div className="tarjeta seccion">
-          <h2>Registros</h2>
-          {errores.resultados && <p className="mensaje-error">{errores.resultados.join(". ")}</p>}
+        <Tarjeta titulo="Registros">
+          {errores.resultados && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {errores.resultados.join(". ")}
+            </Alert>
+          )}
 
           {filas.map((fila, indice) => {
-            const erroresDe = (campo: string) => errores[`filas.${indice}.${campo}`];
+            const erroresDe = (campo: string) => mostrarErrores(errores[`filas.${indice}.${campo}`]);
             const porLado = pruebaDe(fila)?.porLado ?? false;
+            // Sin lados, "Valor" ocupa el lugar de Izquierdo y Derecho (así no queda un hueco al final de la fila).
             const campoValor = (campo: CampoValor, etiqueta: string, obligatorio: boolean) => (
-              <Campo etiqueta={etiqueta} obligatorio={obligatorio} errores={erroresDe(campo)}>
-                <input
-                  inputMode="decimal"
-                  value={fila[campo]}
-                  onChange={(e) => cambiarFila(fila.clave, campo, e.target.value)}
-                  placeholder="Ej.: 32,5"
-                />
-              </Campo>
+              <TextField
+                sx={campo === "valor" ? { "@media (min-width: 1000px)": { gridColumn: "span 2" } } : undefined}
+                label={etiqueta}
+                required={obligatorio}
+                value={fila[campo]}
+                onChange={(e) => cambiarFila(fila.clave, campo, e.target.value)}
+                placeholder="Ej.: 32,5"
+                slotProps={{ htmlInput: { inputMode: "decimal" } }}
+                {...erroresDe(campo)}
+              />
             );
             return (
-              <div key={fila.clave} className="fila-resultado">
-                <div className="fila-resultado-campos">
-                  <Campo etiqueta="Test" obligatorio errores={erroresDe("pruebaId")}>
-                    <select value={fila.pruebaId} onChange={(e) => cambiarFila(fila.clave, "pruebaId", e.target.value)}>
-                      <option value="">Elegí un test…</option>
-                      {categorias.map((categoria) => {
-                        // Las inactivas solo aparecen si ya estaban elegidas en esta fila.
-                        const opciones = pruebas.filter(
-                          (p) => p.categoria === categoria && (p.activa || String(p.id) === fila.pruebaId),
-                        );
-                        return opciones.length === 0 ? null : (
-                          <optgroup key={categoria} label={ETIQUETAS_CATEGORIA[categoria]}>
-                            {opciones.map((prueba) => (
-                              <option key={prueba.id} value={prueba.id}>
-                                {prueba.nombre}
-                              </option>
-                            ))}
-                          </optgroup>
-                        );
-                      })}
-                    </select>
-                  </Campo>
+              <Box key={fila.clave} sx={{ border: 2, borderColor: "divider", borderRadius: "var(--radio)", p: 1.5, mb: 1.5 }}>
+                {/* Una fila en la computadora; dos columnas en pantallas medianas; una en el celular. */}
+                <Box
+                  sx={{
+                    display: "grid",
+                    gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" },
+                    "@media (min-width: 1000px)": { gridTemplateColumns: "2fr 1fr 1fr 0.8fr 1.4fr" },
+                    gap: 2,
+                    mb: 2,
+                  }}
+                >
+                  <TextField
+                    select
+                    label="Test"
+                    required
+                    value={fila.pruebaId}
+                    onChange={(e) => cambiarFila(fila.clave, "pruebaId", e.target.value)}
+                    slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+                    sx={{ gridColumn: { sm: "1 / -1" }, "@media (min-width: 1000px)": { gridColumn: "auto" } }}
+                    {...erroresDe("pruebaId")}
+                  >
+                    <MenuItem value="">
+                      <Box component="span" sx={{ color: "text.secondary" }}>
+                        Elegí un test…
+                      </Box>
+                    </MenuItem>
+                    {opcionesDeTest(fila)}
+                  </TextField>
                   {porLado ? (
                     <>
                       {campoValor("valorIzq", "Izquierdo", false)}
@@ -264,46 +324,59 @@ export default function EvaluacionFormulario() {
                   ) : (
                     campoValor("valor", "Valor", true)
                   )}
-                  <Campo etiqueta="Unidad" errores={erroresDe("unidad")}>
-                    <input value={fila.unidad || "—"} readOnly tabIndex={-1} />
-                  </Campo>
-                  <Campo etiqueta="Origen" errores={erroresDe("origen")}>
-                    <select value={fila.origen} onChange={(e) => cambiarFila(fila.clave, "origen", e.target.value)}>
-                      {Object.entries(ETIQUETAS_ORIGEN).map(([valor, etiqueta]) => (
-                        <option key={valor} value={valor}>
-                          {etiqueta}
-                        </option>
-                      ))}
-                    </select>
-                  </Campo>
-                </div>
-                <div className="fila-resultado-pie">
-                  <Campo etiqueta="Observación" errores={erroresDe("observacion")}>
-                    <input value={fila.observacion} onChange={(e) => cambiarFila(fila.clave, "observacion", e.target.value)} />
-                  </Campo>
+                  <TextField
+                    label="Unidad"
+                    value={fila.unidad || "—"}
+                    slotProps={{ htmlInput: { readOnly: true, tabIndex: -1 }, inputLabel: { shrink: true } }}
+                    {...erroresDe("unidad")}
+                  />
+                  <TextField
+                    select
+                    label="Origen"
+                    value={fila.origen}
+                    onChange={(e) => cambiarFila(fila.clave, "origen", e.target.value)}
+                    {...erroresDe("origen")}
+                  >
+                    {Object.entries(ETIQUETAS_ORIGEN).map(([valor, etiqueta]) => (
+                      <MenuItem key={valor} value={valor}>
+                        {etiqueta}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </Box>
+                <Stack direction="row" sx={{ alignItems: "flex-start", gap: 1 }}>
+                  <TextField
+                    label="Observación"
+                    value={fila.observacion}
+                    onChange={(e) => cambiarFila(fila.clave, "observacion", e.target.value)}
+                    sx={{ flex: 1 }}
+                    {...erroresDe("observacion")}
+                  />
                   {filas.length > 1 && (
-                    <button type="button" className="boton-link peligro" onClick={() => quitarFila(fila.clave)}>
+                    <Button color="error" onClick={() => quitarFila(fila.clave)} sx={{ mt: 0.25 }}>
                       Quitar
-                    </button>
+                    </Button>
                   )}
-                </div>
-              </div>
+                </Stack>
+              </Box>
             );
           })}
 
-          <button type="button" className="boton-secundario" onClick={() => setFilas([...filas, filaVacia()])}>
-            + Agregar test
-          </button>
-        </div>
+          <Stack direction="row" sx={{ justifyContent: "flex-end" }}>
+            <Button variant="outlined" onClick={() => setFilas([...filas, filaVacia()])}>
+              + Agregar test
+            </Button>
+          </Stack>
+        </Tarjeta>
 
-        <div className="acciones acciones-formulario">
-          <button type="submit" className="boton" disabled={guardando}>
-            {guardando ? "Guardando…" : evaluacionId ? "Guardar cambios" : "Guardar evaluación"}
-          </button>
-          <Link to={volverA} className="boton-secundario">
+        <AccionesFormulario>
+          <Button variant="outlined" component={RouterLink} to={volverA}>
             Cancelar
-          </Link>
-        </div>
+          </Button>
+          <Button type="submit" variant="contained" disabled={guardando}>
+            {guardando ? "Guardando…" : evaluacionId ? "Guardar cambios" : "Guardar evaluación"}
+          </Button>
+        </AccionesFormulario>
       </form>
     </section>
   );

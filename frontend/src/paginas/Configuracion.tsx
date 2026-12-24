@@ -1,11 +1,20 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Link } from "react-router";
+import { Link as RouterLink } from "react-router";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Card from "@mui/material/Card";
+import CardContent from "@mui/material/CardContent";
+import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
+import { useColorScheme } from "@mui/material/styles";
 import { authApi } from "../api/auth";
-import { ErrorApi } from "../api/cliente";
-import Campo from "../componentes/Campo";
-import { useEsDemo, useSesion } from "../componentes/Sesion";
+import AccionesFormulario from "../componentes/AccionesFormulario";
 import { IconoTema } from "../componentes/Iconos";
-import { aplicarTema, leerTema } from "../utils/tema";
+import { useEsDemo, useSesion } from "../componentes/Sesion";
+import { useEnvio } from "../hooks/useEnvio";
+import { mostrarErrores } from "../utils/errores";
 
 type Dato = "nombre" | "email" | "password";
 
@@ -14,40 +23,56 @@ interface PropsFormulario {
   onCancelar: () => void;
 }
 
-// Lo común de los tres formularios: enviar, mostrar errores y los botones.
-function useEnvio() {
-  const [guardando, setGuardando] = useState(false);
-  const [error, setError] = useState("");
-  const [errores, setErrores] = useState<Record<string, string[]>>({});
-
-  async function enviar(evento: FormEvent<HTMLFormElement>, accion: () => Promise<void>) {
-    evento.preventDefault();
-    setError("");
-    setErrores({});
-    setGuardando(true);
-    try {
-      await accion();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo guardar el cambio");
-      if (err instanceof ErrorApi) setErrores(err.campos);
-    } finally {
-      setGuardando(false);
-    }
-  }
-
-  return { guardando, error, errores, setErrores, enviar };
+// Formulario de un dato, debajo de su fila: el error general arriba, los campos (de a dos en la compu) y los botones.
+function Formulario({
+  onSubmit,
+  error,
+  guardando,
+  onCancelar,
+  children,
+}: {
+  onSubmit: (evento: FormEvent<HTMLFormElement>) => void;
+  error: string;
+  guardando: boolean;
+  onCancelar: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Stack component="form" spacing={2} noValidate onSubmit={onSubmit} sx={{ mt: 2 }}>
+      {error && <Alert severity="error">{error}</Alert>}
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, gap: 2 }}>{children}</Box>
+      <AccionesFormulario>
+        <Button variant="outlined" onClick={onCancelar}>
+          Cancelar
+        </Button>
+        <Button type="submit" variant="contained" disabled={guardando}>
+          {guardando ? "Guardando…" : "Guardar"}
+        </Button>
+      </AccionesFormulario>
+    </Stack>
+  );
 }
 
-function Botones({ guardando, onCancelar }: { guardando: boolean; onCancelar: () => void }) {
+// Campo de contraseña (actual, nueva o repetida).
+function CampoClave(props: {
+  etiqueta: string;
+  valor: string;
+  onCambio: (valor: string) => void;
+  autoComplete: "current-password" | "new-password";
+  errores?: string[];
+  ayuda?: string;
+}) {
   return (
-    <div className="acciones acciones-formulario">
-      <button type="submit" className="boton" disabled={guardando}>
-        {guardando ? "Guardando…" : "Guardar"}
-      </button>
-      <button type="button" className="boton-secundario" onClick={onCancelar}>
-        Cancelar
-      </button>
-    </div>
+    <TextField
+      type="password"
+      label={props.etiqueta}
+      required
+      value={props.valor}
+      onChange={(e) => props.onCambio(e.target.value)}
+      autoComplete={props.autoComplete}
+      helperText={props.ayuda}
+      {...mostrarErrores(props.errores)}
+    />
   );
 }
 
@@ -55,12 +80,13 @@ function FormularioNombre({ onListo, onCancelar }: PropsFormulario) {
   const { usuario, actualizarUsuario } = useSesion();
   const [nombre, setNombre] = useState(usuario?.nombre ?? "");
   const [actual, setActual] = useState("");
-  const { guardando, error, errores, enviar } = useEnvio();
+  const { guardando, error, errores, enviar } = useEnvio("No se pudo guardar el cambio");
 
   return (
-    <form
-      className="formulario-pago"
-      noValidate
+    <Formulario
+      error={error}
+      guardando={guardando}
+      onCancelar={onCancelar}
       onSubmit={(evento) =>
         enviar(evento, async () => {
           actualizarUsuario((await authApi.cambiarNombre(nombre, actual)).usuario);
@@ -68,17 +94,9 @@ function FormularioNombre({ onListo, onCancelar }: PropsFormulario) {
         })
       }
     >
-      {error && <p className="mensaje-error">{error}</p>}
-      <div className="grilla">
-        <Campo etiqueta="Nombre de usuario" obligatorio errores={errores.nombre}>
-          <input value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="name" />
-        </Campo>
-        <Campo etiqueta="Contraseña actual" obligatorio errores={errores.actual}>
-          <input type="password" value={actual} onChange={(e) => setActual(e.target.value)} autoComplete="current-password" />
-        </Campo>
-      </div>
-      <Botones guardando={guardando} onCancelar={onCancelar} />
-    </form>
+      <TextField label="Nombre de usuario" required value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="name" autoFocus {...mostrarErrores(errores.nombre)} />
+      <CampoClave etiqueta="Contraseña actual" valor={actual} onCambio={setActual} autoComplete="current-password" errores={errores.actual} />
+    </Formulario>
   );
 }
 
@@ -86,12 +104,13 @@ function FormularioEmail({ onListo, onCancelar }: PropsFormulario) {
   const { usuario, actualizarUsuario } = useSesion();
   const [email, setEmail] = useState(usuario?.email ?? "");
   const [actual, setActual] = useState("");
-  const { guardando, error, errores, enviar } = useEnvio();
+  const { guardando, error, errores, enviar } = useEnvio("No se pudo guardar el cambio");
 
   return (
-    <form
-      className="formulario-pago"
-      noValidate
+    <Formulario
+      error={error}
+      guardando={guardando}
+      onCancelar={onCancelar}
       onSubmit={(evento) =>
         enviar(evento, async () => {
           actualizarUsuario((await authApi.cambiarEmail(email, actual)).usuario);
@@ -99,17 +118,9 @@ function FormularioEmail({ onListo, onCancelar }: PropsFormulario) {
         })
       }
     >
-      {error && <p className="mensaje-error">{error}</p>}
-      <div className="grilla">
-        <Campo etiqueta="Email nuevo" obligatorio errores={errores.email}>
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-        </Campo>
-        <Campo etiqueta="Contraseña actual" obligatorio errores={errores.actual}>
-          <input type="password" value={actual} onChange={(e) => setActual(e.target.value)} autoComplete="current-password" />
-        </Campo>
-      </div>
-      <Botones guardando={guardando} onCancelar={onCancelar} />
-    </form>
+      <TextField type="email" label="Email nuevo" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoFocus {...mostrarErrores(errores.email)} />
+      <CampoClave etiqueta="Contraseña actual" valor={actual} onCambio={setActual} autoComplete="current-password" errores={errores.actual} />
+    </Formulario>
   );
 }
 
@@ -118,12 +129,13 @@ function FormularioPassword({ onListo, onCancelar }: PropsFormulario) {
   const [actual, setActual] = useState("");
   const [nueva, setNueva] = useState("");
   const [repeticion, setRepeticion] = useState("");
-  const { guardando, error, errores, setErrores, enviar } = useEnvio();
+  const { guardando, error, errores, setErrores, enviar } = useEnvio("No se pudo guardar el cambio");
 
   return (
-    <form
-      className="formulario-pago"
-      noValidate
+    <Formulario
+      error={error}
+      guardando={guardando}
+      onCancelar={onCancelar}
       onSubmit={(evento) => {
         if (nueva !== repeticion) {
           evento.preventDefault();
@@ -136,55 +148,68 @@ function FormularioPassword({ onListo, onCancelar }: PropsFormulario) {
         });
       }}
     >
-      {error && <p className="mensaje-error">{error}</p>}
-      <div className="grilla">
-        <Campo etiqueta="Contraseña actual" obligatorio errores={errores.actual}>
-          <input type="password" value={actual} onChange={(e) => setActual(e.target.value)} autoComplete="current-password" />
-        </Campo>
-        <Campo etiqueta="Contraseña nueva" obligatorio errores={errores.nueva} ayuda="Al menos 8 caracteres">
-          <input type="password" value={nueva} onChange={(e) => setNueva(e.target.value)} autoComplete="new-password" />
-        </Campo>
-        <Campo etiqueta="Repetir contraseña nueva" obligatorio errores={errores.repeticion}>
-          <input type="password" value={repeticion} onChange={(e) => setRepeticion(e.target.value)} autoComplete="new-password" />
-        </Campo>
-      </div>
-      <Botones guardando={guardando} onCancelar={onCancelar} />
-    </form>
+      {/* La actual ocupa su fila; la nueva y su repetición, una al lado de la otra. */}
+      <Box sx={{ gridColumn: "1 / -1", display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, gap: 2 }}>
+        <CampoClave etiqueta="Contraseña actual" valor={actual} onCambio={setActual} autoComplete="current-password" errores={errores.actual} />
+      </Box>
+      <CampoClave
+        etiqueta="Contraseña nueva"
+        valor={nueva}
+        onCambio={setNueva}
+        autoComplete="new-password"
+        errores={errores.nueva}
+        ayuda="Al menos 8 caracteres"
+      />
+      <CampoClave etiqueta="Repetir contraseña nueva" valor={repeticion} onCambio={setRepeticion} autoComplete="new-password" errores={errores.repeticion} />
+    </Formulario>
   );
 }
 
 interface PropsFila {
   etiqueta: string;
-  valor: string;
-  onCambiar?: () => void;
-  textoBoton?: ReactNode;
-  ayudaBoton?: string; // para botones que muestran solo un ícono: lo lee el lector de pantalla y aparece al pasar el mouse
-  noEnDemo?: boolean; // en la demo el botón se ve pero muestra un aviso (ver Layout)
-  children?: ReactNode;
+  valor?: string;
+  boton: ReactNode;
+  children?: ReactNode; // el formulario abierto, debajo
 }
 
-function Fila({ etiqueta, valor, onCambiar, textoBoton = "Cambiar", ayudaBoton, noEnDemo, children }: PropsFila) {
+// Un dato con su botón a la derecha. Si el botón no entra al lado, baja, pero sigue a la derecha.
+function Fila({ etiqueta, valor, boton, children }: PropsFila) {
   return (
-    <div className="fila-configuracion">
-      <div className="fila-configuracion-dato">
-        <span>
-          <span className="texto-suave">{etiqueta}:</span> {valor}
-        </span>
-        {onCambiar && (
-          <button
-            type="button"
-            className={ayudaBoton ? "boton-secundario boton-icono" : "boton-secundario"}
-            onClick={onCambiar}
-            aria-label={ayudaBoton}
-            title={ayudaBoton}
-            data-no-en-demo={noEnDemo || undefined}
-          >
-            {textoBoton}
-          </button>
-        )}
-      </div>
+    <Box sx={{ py: 1.5, borderTop: 2, borderColor: "divider", "&:first-of-type": { borderTop: 0, pt: 0 }, "&:last-of-type": { pb: 0 } }}>
+      <Stack direction="row" sx={{ flexWrap: "wrap", alignItems: "center", gap: 1 }}>
+        <Typography sx={{ mr: "auto" }}>
+          {valor === undefined ? (
+            etiqueta
+          ) : (
+            <>
+              <Box component="span" sx={{ color: "text.secondary" }}>
+                {etiqueta}:
+              </Box>{" "}
+              {valor}
+            </>
+          )}
+        </Typography>
+        <Box sx={{ ml: "auto" }}>{boton}</Box>
+      </Stack>
       {children}
-    </div>
+    </Box>
+  );
+}
+
+// Botón "Cambiar" de un dato de la cuenta. En la demo se ve pero muestra un aviso (ver Layout).
+function BotonCambiar({ onClick }: { onClick: () => void }) {
+  return (
+    <Button variant="outlined" onClick={onClick} data-no-en-demo>
+      Cambiar
+    </Button>
+  );
+}
+
+function Seccion({ children }: { children: ReactNode }) {
+  return (
+    <Card sx={{ mb: 2 }}>
+      <CardContent>{children}</CardContent>
+    </Card>
   );
 }
 
@@ -194,13 +219,10 @@ export default function Configuracion() {
   const esDemo = useEsDemo(); // en la demo el email no se muestra
   const [abierto, setAbierto] = useState<Dato | null>(null);
   const [mensaje, setMensaje] = useState("");
-  const [tema, setTema] = useState(leerTema);
-
-  function cambiarTema() {
-    const nuevo = tema === "oscuro" ? "claro" : "oscuro";
-    aplicarTema(nuevo);
-    setTema(nuevo);
-  }
+  // El tema lo maneja Material UI (ver src/tema.ts): lo guarda en este navegador y lo aplica a toda la app.
+  const { mode, setMode } = useColorScheme();
+  const oscuro = mode !== "light";
+  const ayudaTema = oscuro ? "Desactivar el modo oscuro" : "Activar el modo oscuro";
 
   function abrir(dato: Dato) {
     setMensaje("");
@@ -215,46 +237,65 @@ export default function Configuracion() {
     onCancelar: () => setAbierto(null),
   };
 
+  // Con el formulario abierto, el botón "Cambiar" de esa fila no se muestra.
+  const botonDe = (dato: Dato) => (abierto === dato ? null : <BotonCambiar onClick={() => abrir(dato)} />);
+
   return (
     <section>
-      <h1>Configuración</h1>
-      {mensaje && <p className="mensaje-ok">{mensaje}</p>}
+      <Typography variant="h1" sx={{ mb: 2 }}>
+        Configuración
+      </Typography>
+      {mensaje && (
+        <Alert severity="success" sx={{ mb: 2 }}>
+          {mensaje}
+        </Alert>
+      )}
 
-      <div className="tarjeta seccion">
-        <Fila etiqueta="Nombre de usuario" valor={usuario?.nombre ?? ""} noEnDemo onCambiar={abierto === "nombre" ? undefined : () => abrir("nombre")}>
+      <Seccion>
+        <Fila etiqueta="Nombre de usuario" valor={usuario?.nombre ?? ""} boton={botonDe("nombre")}>
           {abierto === "nombre" && <FormularioNombre {...formulario} />}
         </Fila>
-        <Fila etiqueta="Email" valor={esDemo ? "••••••••" : (usuario?.email ?? "")} noEnDemo onCambiar={abierto === "email" ? undefined : () => abrir("email")}>
+        <Fila etiqueta="Email" valor={esDemo ? "••••••••" : (usuario?.email ?? "")} boton={botonDe("email")}>
           {abierto === "email" && <FormularioEmail {...formulario} />}
         </Fila>
-        <Fila etiqueta="Contraseña" valor="••••••••" noEnDemo onCambiar={abierto === "password" ? undefined : () => abrir("password")}>
+        <Fila etiqueta="Contraseña" valor="••••••••" boton={botonDe("password")}>
           {abierto === "password" && <FormularioPassword {...formulario} />}
         </Fila>
-      </div>
+      </Seccion>
 
-      <div className="tarjeta seccion">
+      <Seccion>
         <Fila
           etiqueta="Modo oscuro"
-          valor={tema === "oscuro" ? "Activado" : "Desactivado"}
-          onCambiar={cambiarTema}
-          textoBoton={<IconoTema />}
-          ayudaBoton={tema === "oscuro" ? "Desactivar el modo oscuro" : "Activar el modo oscuro"}
+          valor={oscuro ? "Activado" : "Desactivado"}
+          boton={
+            <Button variant="outlined" onClick={() => setMode(oscuro ? "light" : "dark")} aria-label={ayudaTema} title={ayudaTema} sx={{ minWidth: 0 }}>
+              <IconoTema />
+            </Button>
+          }
         />
-      </div>
+      </Seccion>
 
-      <div className="tarjeta seccion fila-configuracion-dato">
-        <span>Perfiles de los alumnos</span>
-        <Link to="/configuracion/perfiles" className="boton-secundario">
-          Configurar
-        </Link>
-      </div>
+      <Seccion>
+        <Fila
+          etiqueta="Perfiles de los alumnos"
+          boton={
+            <Button variant="outlined" component={RouterLink} to="/configuracion/perfiles">
+              Configurar
+            </Button>
+          }
+        />
+      </Seccion>
 
-      <div className="tarjeta seccion fila-configuracion-dato">
-        <span>Eliminar un alumno y todos sus datos</span>
-        <Link to="/configuracion/eliminar-alumno" className="boton-secundario">
-          Eliminar alumno
-        </Link>
-      </div>
+      <Seccion>
+        <Fila
+          etiqueta="Eliminar un alumno y todos sus datos"
+          boton={
+            <Button variant="outlined" component={RouterLink} to="/configuracion/eliminar-alumno">
+              Eliminar alumno
+            </Button>
+          }
+        />
+      </Seccion>
     </section>
   );
 }

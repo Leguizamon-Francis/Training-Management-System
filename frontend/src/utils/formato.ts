@@ -68,3 +68,4 @@ export function fechaComoTexto(fecha: Date) {
 export function hoyComoTexto() {
   return fechaComoTexto(new Date());
 }
+

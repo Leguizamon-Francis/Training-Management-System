@@ -77,8 +77,8 @@ const PlanillaEditable = forwardRef<ControlPlanilla, { datos: Uint8Array }>(func
 
   return (
     <div className="visor-pdf-marco">
-      {error && <p className="mensaje-error">{error}</p>}
-      {cargando && !error && <p className="visor-pdf-cargando">Cargando planilla…</p>}
+      {error && <p className="visor-pdf-aviso error">{error}</p>}
+      {cargando && !error && <p className="visor-pdf-aviso">Cargando planilla…</p>}
       {/* pdf.js necesita un contenedor con posición absoluta y adentro un div "pdfViewer" */}
       <div ref={contenedor} className="visor-pdf">
         <div className="pdfViewer" />

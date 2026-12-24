@@ -1,9 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import Button from "@mui/material/Button";
+import Ventana from "./Ventana";
 
 // Ventana de confirmación con el estilo de la app, en lugar del window.confirm del navegador.
 // Uso:  const confirmar = useConfirmar();
 //       if (!(await confirmar({ titulo: "¿Eliminar la rutina?", mensaje: "No se puede deshacer.", textoConfirmar: "Eliminar", peligro: true }))) return;
-// Usa <dialog> nativo: tapa el resto de la pantalla, Esc cancela y el foco queda dentro de la ventana.
+// Esc o tocar fuera de la ventana cancelan; el foco arranca en Cancelar.
 interface OpcionesConfirmar {
   titulo: string;
   mensaje?: ReactNode;
@@ -24,7 +26,6 @@ export function useConfirmar() {
 
 export function ProveedorConfirmar({ children }: { children: ReactNode }) {
   const [pedido, setPedido] = useState<Pedido | null>(null);
-  const dialogo = useRef<HTMLDialogElement>(null);
 
   const confirmar = useCallback(
     (opciones: OpcionesConfirmar) =>
@@ -34,13 +35,8 @@ export function ProveedorConfirmar({ children }: { children: ReactNode }) {
     [],
   );
 
-  useEffect(() => {
-    if (pedido && !dialogo.current?.open) dialogo.current?.showModal();
-  }, [pedido]);
-
   function responder(si: boolean) {
     if (!pedido) return;
-    dialogo.current?.close();
     pedido.responder(si);
     setPedido(null);
   }
@@ -49,30 +45,22 @@ export function ProveedorConfirmar({ children }: { children: ReactNode }) {
     <ContextoConfirmar.Provider value={confirmar}>
       {children}
       {pedido && (
-        <dialog
-          ref={dialogo}
-          className="dialogo-confirmar"
-          aria-labelledby="dialogo-confirmar-titulo"
-          // Esc o tocar fuera de la ventana = cancelar.
-          onCancel={(evento) => {
-            evento.preventDefault();
-            responder(false);
-          }}
-          onClick={(evento) => {
-            if (evento.target === dialogo.current) responder(false);
-          }}
+        <Ventana
+          titulo={pedido.titulo}
+          onCerrar={() => responder(false)}
+          acciones={
+            <>
+              <Button variant="outlined" onClick={() => responder(false)} autoFocus>
+                {pedido.textoCancelar ?? "Cancelar"}
+              </Button>
+              <Button variant="contained" color={pedido.peligro ? "error" : "primary"} onClick={() => responder(true)}>
+                {pedido.textoConfirmar ?? "Aceptar"}
+              </Button>
+            </>
+          }
         >
-          <h2 id="dialogo-confirmar-titulo">{pedido.titulo}</h2>
-          {pedido.mensaje && <p>{pedido.mensaje}</p>}
-          <div className="acciones acciones-formulario">
-            <button type="button" className="boton-secundario" onClick={() => responder(false)} autoFocus>
-              {pedido.textoCancelar ?? "Cancelar"}
-            </button>
-            <button type="button" className={pedido.peligro ? "boton-eliminar" : "boton"} onClick={() => responder(true)}>
-              {pedido.textoConfirmar ?? "Aceptar"}
-            </button>
-          </div>
-        </dialog>
+          {pedido.mensaje}
+        </Ventana>
       )}
     </ContextoConfirmar.Provider>
   );

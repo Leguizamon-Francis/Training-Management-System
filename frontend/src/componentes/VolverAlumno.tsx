@@ -1,5 +1,6 @@
-import { Link, useLocation } from "react-router";
-import { Flecha } from "./Iconos";
+import { useLocation } from "react-router";
+import Volver from "./Volver";
+import { nombreCompleto } from "../utils/alumnos";
 
 interface Props {
   alumno: { id: number; nombre: string; apellido: string };
@@ -12,14 +13,10 @@ interface Props {
 export default function VolverAlumno({ alumno, a, texto }: Props) {
   const desdeFicha = useLocation().state?.desde === "ficha";
   return desdeFicha ? (
-    <Link to={`/alumnos/${alumno.id}`} className="volver">
-      <Flecha hacia="atras" />
-      {alumno.apellido}, {alumno.nombre}
-    </Link>
+    <Volver a={`/alumnos/${alumno.id}`}>
+      {nombreCompleto(alumno)}
+    </Volver>
   ) : (
-    <Link to={a} className="volver">
-      <Flecha hacia="atras" />
-      {texto}
-    </Link>
+    <Volver a={a}>{texto}</Volver>
   );
 }

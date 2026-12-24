@@ -1,10 +1,14 @@
-import { Link, useLocation, useParams } from "react-router";
+import { useLocation, useParams } from "react-router";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
 import { alumnosApi } from "../api/alumnos";
 import Cargando from "../componentes/Cargando";
+import EnlaceDiscreto from "../componentes/EnlaceDiscreto";
+import Insignia from "../componentes/Insignia";
 import PagosAlumno from "../componentes/PagosAlumno";
 import VolverAlumno from "../componentes/VolverAlumno";
 import { useCarga } from "../hooks/useCarga";
-import { Flecha } from "../componentes/Iconos";
+import { nombreCompleto } from "../utils/alumnos";
 
 // Pagos de un alumno, desde Membresías o el Historial de ingresos: lo mismo que "Membresía" de la ficha, abierto.
 export default function PagosDeAlumno() {
@@ -22,17 +26,16 @@ export default function PagosDeAlumno() {
         a={desdeIngresos ? "/membresias/ingresos" : "/membresias"}
         texto={desdeIngresos ? "Historial de ingresos" : "Membresías"}
       />
-      <div className="pagina-encabezado">
-        <div>
-          <h1>
-            {alumno.apellido}, {alumno.nombre}
-          </h1>
-          {!alumno.activo && <span className="insignia">Inactivo</span>}
-        </div>
-        <Link to={`/alumnos/${alumno.id}`} className="link-discreto">
-          Ver ficha del alumno<Flecha hacia="adelante" />
-        </Link>
-      </div>
+      {/* Nombre a la izquierda y "Ver ficha" a la derecha (si no entra, baja, pero a la derecha). */}
+      <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: "flex-end", alignItems: "flex-start", gap: 2, mb: 2 }}>
+        <Stack sx={{ mr: "auto", gap: 0.5, alignItems: "flex-start" }}>
+          <Typography variant="h1">
+            {nombreCompleto(alumno)}
+          </Typography>
+          {!alumno.activo && <Insignia>Inactivo</Insignia>}
+        </Stack>
+        <EnlaceDiscreto a={`/alumnos/${alumno.id}`}>Ver ficha del alumno</EnlaceDiscreto>
+      </Stack>
 
       <PagosAlumno alumno={alumno} onCambio={recargar} enFicha={false} />
     </section>

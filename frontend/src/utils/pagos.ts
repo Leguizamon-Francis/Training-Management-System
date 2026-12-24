@@ -1,5 +1,6 @@
 import type { EstadoCuota, MedioPago } from "../api/pagos";
 import { formatearFecha, formatearMoneda } from "./formato";
+import type { Tono } from "../componentes/Insignia";
 import { linkChatWhatsApp } from "./whatsapp";
 
 // Precio de un plan para mostrar. Los planes nacen con precio 0 hasta que se define.
@@ -19,12 +20,14 @@ export const ETIQUETAS_ESTADO_CUOTA: Record<EstadoCuota, string> = {
   SIN_PAGOS: "Sin pagos",
 };
 
-export function claseEstadoCuota(estado: EstadoCuota) {
-  if (estado === "VENCIDA") return "insignia insignia-alerta";
-  if (estado === "POR_VENCER") return "insignia insignia-aviso";
-  if (estado === "AL_DIA") return "insignia insignia-ok";
-  return "insignia";
+// Color de la insignia del estado de la cuota (componente Insignia).
+export function tonoEstadoCuota(estado: EstadoCuota): Tono {
+  if (estado === "VENCIDA") return "alerta";
+  if (estado === "POR_VENCER") return "aviso";
+  if (estado === "AL_DIA") return "ok";
+  return "neutro";
 }
+
 
 // Texto del vencimiento, ej.: "Venció el 30-09-2026 (hace 13 días)". Sin pagos devuelve "" (ya lo dice la etiqueta "Sin pagos").
 export function textoVencimiento(estado: EstadoCuota, vence: string | null, diasRestantes: number | null) {

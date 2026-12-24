@@ -1,10 +1,19 @@
 import { useState } from "react";
-import { Link, useLocation } from "react-router";
+import { useLocation } from "react-router";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import List from "@mui/material/List";
+import ListItemButton from "@mui/material/ListItemButton";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import { asistenciasApi, type AlumnoDelDia } from "../api/asistencias";
+import CampoFecha from "../componentes/CampoFecha";
 import Cargando from "../componentes/Cargando";
+import Insignia from "../componentes/Insignia";
+import Volver from "../componentes/Volver";
 import { useCarga } from "../hooks/useCarga";
 import { coincideBusqueda, hoyComoTexto } from "../utils/formato";
-import { Flecha } from "../componentes/Iconos";
+import { nombreCompleto } from "../utils/alumnos";
 
 // Un clic en el alumno registra la asistencia; otro clic la quita, por si se tocó el nombre equivocado.
 export default function RegistrarAsistencia() {
@@ -36,63 +45,64 @@ export default function RegistrarAsistencia() {
 
   return (
     <section>
-      {desdeInicio ? (
-        <Link to="/" className="volver">
-          <Flecha hacia="atras" />
-          Inicio
-        </Link>
-      ) : (
-        <Link to="/asistencias" className="volver">
-          <Flecha hacia="atras" />
-          Asistencias
-        </Link>
-      )}
+      {desdeInicio ? <Volver a="/">Inicio</Volver> : <Volver a="/asistencias">Asistencias</Volver>}
 
-      <h1>Registrar asistencia</h1>
-      <p className="texto-suave">
+      <Typography variant="h1">Registrar asistencia</Typography>
+      <Typography sx={{ color: "text.secondary", mb: 2 }}>
         Tocá un alumno para registrarlo. {presentes} {presentes === 1 ? "presente" : "presentes"} en esta fecha.
-      </p>
+      </Typography>
 
-      <div className="filtros filtros-asistencia">
-        <input
+      {/* Buscador y fecha en una fila; en el celular, uno debajo del otro. */}
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "minmax(0, 1fr) 12rem" }, gap: 1, mb: 2 }}>
+        <TextField
           type="search"
           placeholder="Buscar alumno"
           value={buscar}
           onChange={(e) => setBuscar(e.target.value)}
-          aria-label="Buscar alumno"
+          slotProps={{ htmlInput: { "aria-label": "Buscar alumno" } }}
         />
-        <input
-          type="date"
-          value={fecha}
-          max={hoyComoTexto()}
-          onChange={(e) => e.target.value && setFecha(e.target.value)}
-          aria-label="Fecha de la asistencia"
-        />
-      </div>
+        {/* Solo cambia la lista con una fecha completa y válida (mientras se escribe, sigue la anterior). */}
+        <CampoFecha etiqueta="Fecha" valor={fecha} max={hoyComoTexto()} onCambio={(nueva) => /^\d{4}-\d{2}-\d{2}$/.test(nueva) && setFecha(nueva)} />
+      </Box>
 
-      {error && <p className="mensaje-error">{error}</p>}
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
 
       {visibles.length === 0 ? (
-        <p className="texto-suave">No hay alumnos que coincidan.</p>
+        <Typography sx={{ color: "text.secondary" }}>No hay alumnos que coincidan.</Typography>
       ) : (
-        <ul className="lista-asistencia">
+        <List disablePadding sx={{ display: "grid", gap: 1 }}>
           {visibles.map((alumno) => (
-            <li key={alumno.id}>
-              <button
-                type="button"
-                className={alumno.presente ? "presente" : ""}
-                aria-pressed={alumno.presente}
-                disabled={guardando !== null}
-                onClick={() => alternar(alumno)}
-              >
-                <span>
-                  {alumno.apellido}, {alumno.nombre}
-                </span>
-                {alumno.presente && <span className="insignia insignia-ok">Presente</span>}
-              </button>
-            </li>
+            <ListItemButton
+              key={alumno.id}
+              aria-pressed={alumno.presente}
+              disabled={guardando !== null}
+              onClick={() => alternar(alumno)}
+              sx={{
+                justifyContent: "space-between",
+                gap: 2,
+                py: 1.5,
+                px: 2,
+                border: 2,
+                borderColor: alumno.presente ? "primary.main" : "divider",
+                borderRadius: "var(--radio)",
+                bgcolor: alumno.presente ? "var(--color-primario-suave)" : "background.paper",
+                transition: "border-color 0.15s, background-color 0.15s",
+                "&:hover": { borderColor: "primary.main", bgcolor: alumno.presente ? "var(--color-primario-suave)" : "background.paper" },
+                // Mientras se guarda otro, la lista no se aclara entera (solo no se puede tocar).
+                "&.Mui-disabled": { opacity: 1 },
+              }}
+            >
+              <span>
+                {nombreCompleto(alumno)}
+              </span>
+              {alumno.presente && <Insignia tono="ok">Presente</Insignia>}
+            </ListItemButton>
           ))}
-        </ul>
+        </List>
       )}
     </section>
   );

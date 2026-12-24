@@ -1,9 +1,11 @@
-import { Link } from "react-router";
+import Alert from "@mui/material/Alert";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
 import { asistenciasApi } from "../api/asistencias";
 import { useCarga } from "../hooks/useCarga";
 import { formatearFecha } from "../utils/formato";
 import Desplegable from "./Desplegable";
-import { Flecha } from "./Iconos";
+import EnlaceDiscreto from "./EnlaceDiscreto";
 
 // Sección "Asistencias" de la ficha del alumno: el resumen; el historial completo está en su pantalla.
 export default function AsistenciasFicha({ alumnoId }: { alumnoId: number }) {
@@ -11,17 +13,16 @@ export default function AsistenciasFicha({ alumnoId }: { alumnoId: number }) {
 
   return (
     <Desplegable titulo="Asistencias">
-      {error && <p className="mensaje-error">{error}</p>}
+      {error && <Alert severity="error">{error}</Alert>}
       {historial && (
-        <div className="fila-plan">
-          <span>
+        // El resumen a la izquierda y "Ver historial" a la derecha (si no entra, baja, pero a la derecha).
+        <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: "0.25rem 1rem" }}>
+          <Typography sx={{ mr: "auto" }}>
             Este mes: {historial.esteMes} · En total: {historial.total}
             {historial.fechas[0] && ` · Última: ${formatearFecha(historial.fechas[0])}`}
-          </span>
-          <Link to={`/asistencias/${alumnoId}`} className="link-discreto">
-            Ver historial<Flecha hacia="adelante" />
-          </Link>
-        </div>
+          </Typography>
+          <EnlaceDiscreto a={`/asistencias/${alumnoId}`}>Ver historial</EnlaceDiscreto>
+        </Stack>
       )}
     </Desplegable>
   );

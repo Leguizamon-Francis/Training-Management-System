@@ -1,15 +1,32 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
+import { Link as RouterLink, useLocation, useNavigate, useSearchParams } from "react-router";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Link from "@mui/material/Link";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import { rutinasApi, type Rutina } from "../api/rutinas";
+import AccionesFormulario from "../componentes/AccionesFormulario";
 import BotonVerTodos from "../componentes/BotonVerTodos";
+import Cargando from "../componentes/Cargando";
 import Desplegable from "../componentes/Desplegable";
 import ListaRutinas from "../componentes/ListaRutinas";
 import OpcionesModelo from "../componentes/OpcionesModelo";
+import PieLista from "../componentes/PieLista";
+import Tarjeta from "../componentes/Tarjeta";
+import Volver from "../componentes/Volver";
 import { useCarga } from "../hooks/useCarga";
 import { ALUMNOS_POR_LISTA, useListaCorta } from "../hooks/useListaCorta";
 import { coincideBusqueda, formatearFecha, formatearFechaHora } from "../utils/formato";
 import { useConfirmar } from "../componentes/Confirmar";
-import { Flecha } from "../componentes/Iconos";
+import { nombreCompleto } from "../utils/alumnos";
 
 // Lista de alumnos activos: al entrar a uno se ven sus rutinas y se crea una nueva. Abajo, las rutinas sin alumno.
 // Con ?nueva=1 (botón "Nueva rutina"), al elegir el alumno ya se ofrecen los modelos; también se puede armar
@@ -49,97 +66,104 @@ export default function Rutinas() {
 
   return (
     <section>
-      {desdeInicio && (
-        <Link to="/" className="volver">
-          <Flecha hacia="atras" />
-          Inicio
-        </Link>
-      )}
-      <h1>{nueva ? "Nueva rutina" : "Rutinas"}</h1>
-      <p className="texto-suave">
+      {desdeInicio && <Volver a="/">Inicio</Volver>}
+      <Typography variant="h1" sx={{ mb: 1 }}>
+        {nueva ? "Nueva rutina" : "Rutinas"}
+      </Typography>
+      <Typography sx={{ color: "text.secondary", mb: 2 }}>
         {nueva ? "Seleccioná el alumno para el que vas a hacer la rutina." : "Seleccioná un alumno para ver sus rutinas o hacer una nueva."}
-      </p>
+      </Typography>
 
-      <div className="filtros filtros-simple">
-        <input
-          type="search"
-          placeholder="Buscar alumno"
-          value={buscar}
-          onChange={(e) => setBuscar(e.target.value)}
-          aria-label="Buscar alumno"
-        />
-      </div>
+      <TextField
+        type="search"
+        placeholder="Buscar alumno"
+        value={buscar}
+        onChange={(e) => setBuscar(e.target.value)}
+        slotProps={{ htmlInput: { "aria-label": "Buscar alumno" } }}
+        sx={{ width: "100%", maxWidth: "26.25rem", mb: 2 }}
+      />
 
-      {error && <p className="mensaje-error">{error}</p>}
-
-      {alumnos &&
-        (visibles.length === 0 ? (
-          <p className="texto-suave">No hay alumnos que coincidan.</p>
-        ) : (
-          <div className="tabla-contenedor">
-            <table className="tabla">
-              <thead>
-                <tr>
-                  <th>Alumno</th>
-                  <th className="numero">Rutinas</th>
-                  <th>Última rutina</th>
-                </tr>
-              </thead>
-              <tbody>
+      {alumnos === null ? (
+        <Cargando error={error} />
+      ) : visibles.length === 0 ? (
+        <Typography sx={{ color: "text.secondary", mb: 2 }}>No hay alumnos que coincidan.</Typography>
+      ) : (
+        <>
+          <TableContainer>
+            <Table className="tabla">
+              <TableHead>
+                <TableRow>
+                  <TableCell>Alumno</TableCell>
+                  <TableCell className="numero">Rutinas</TableCell>
+                  <TableCell>Última rutina</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
                 {lista.visibles.map((alumno) => (
-                  <tr key={alumno.id}>
-                    <td>
-                      <Link to={`/rutinas/${alumno.id}${nueva ? "?nueva=1" : ""}`} state={desdeInicio ? { desde: "inicio" } : undefined} className="enlace-fila">
-                        {alumno.apellido}, {alumno.nombre}
+                  <TableRow key={alumno.id} hover>
+                    <TableCell>
+                      <Link
+                        component={RouterLink}
+                        to={`/rutinas/${alumno.id}${nueva ? "?nueva=1" : ""}`}
+                        state={desdeInicio ? { desde: "inicio" } : undefined}
+                        className="enlace-fila"
+                      >
+                        {nombreCompleto(alumno)}
                       </Link>
-                    </td>
-                    <td className="numero">{alumno.cantidad}</td>
-                    <td className="sin-salto">
-                      {alumno.ultimaRutina ? formatearFecha(alumno.ultimaRutina) : <span className="texto-suave">—</span>}
-                    </td>
-                  </tr>
+                    </TableCell>
+                    <TableCell className="numero">{alumno.cantidad}</TableCell>
+                    <TableCell className="sin-salto">
+                      {alumno.ultimaRutina ? formatearFecha(alumno.ultimaRutina) : <Box component="span" sx={{ color: "text.secondary" }}>—</Box>}
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
-            <BotonVerTodos lista={lista} textoCerrar="Ver menos" />
-          </div>
-        ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+          <BotonVerTodos lista={lista} textoCerrar="Ver menos" />
+        </>
+      )}
 
       {/* Debajo de la lista. Con "Rutina sin datos de alumno", la elección del modelo se abre acá mismo. */}
       {!sinAlumno && (
-        <div className="pie-lista acciones">
+        <PieLista>
           {nueva ? (
             <>
               {/* Sin confirmación: todavía no se cargó nada. Vuelve a donde se tocó "Nueva rutina". */}
-              <Link to={desdeInicio ? "/" : "/rutinas"} className="boton-secundario">
+              <Button variant="outlined" component={RouterLink} to={desdeInicio ? "/" : "/rutinas"}>
                 Cancelar
-              </Link>
-              <button type="button" className="boton-secundario" onClick={() => setSinAlumno(true)}>
+              </Button>
+              <Button variant="outlined" onClick={() => setSinAlumno(true)}>
                 Rutina sin datos de alumno
-              </button>
+              </Button>
             </>
           ) : (
-            <Link to="/rutinas?nueva=1" className="boton">
+            <Button variant="contained" component={RouterLink} to="/rutinas?nueva=1">
               Nueva rutina
-            </Link>
+            </Button>
           )}
-        </div>
+        </PieLista>
       )}
 
       {sinAlumno && (
-        <div className="tarjeta seccion">
-          <h2>Rutina sin datos de alumno</h2>
-          <p className="texto-suave">Elegí el modelo. La rutina queda guardada en "Rutinas sin alumno".</p>
+        <Tarjeta titulo="Rutina sin datos de alumno">
+          <Typography sx={{ color: "text.secondary", mb: 2 }}>Elegí el modelo. La rutina queda guardada en "Rutinas sin alumno".</Typography>
           <OpcionesModelo onElegir={(tipo) => navigate(`/rutinas/sin-alumno/nueva?tipo=${tipo}`, { state: origen })} />
-          <button type="button" className="boton-secundario" onClick={() => setSinAlumno(false)}>
-            Cancelar
-          </button>
-        </div>
+          <AccionesFormulario>
+            <Button variant="outlined" onClick={() => setSinAlumno(false)}>
+              Cancelar
+            </Button>
+          </AccionesFormulario>
+        </Tarjeta>
       )}
 
       {!nueva && sueltas && sueltas.length > 0 && (
         <Desplegable titulo={`Rutinas sin alumno (${sueltas.length})`}>
-          {errorSueltas && <p className="mensaje-error">{errorSueltas}</p>}
+          {errorSueltas && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {errorSueltas}
+            </Alert>
+          )}
           <ListaRutinas rutinas={listaSueltas.visibles} alumno={null} onEliminar={eliminar} />
           <BotonVerTodos lista={listaSueltas} femenino textoCerrar="Ver menos" />
         </Desplegable>

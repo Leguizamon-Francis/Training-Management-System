@@ -37,8 +37,9 @@
   --grafico-grilla: #e4e9f0;
 }
 
-/* Modo oscuro: se activa desde Configuración (ver utils/tema.ts). Las series también están validadas. */
-:root[data-tema="oscuro"] {
+/* Modo oscuro: se activa desde Configuración (ver src/tema.ts; MUI pone data-tema="dark"). Las series también
+   están validadas. */
+:root[data-tema="dark"] {
   color-scheme: dark;
   --color-texto: #e6edf3;
   --color-texto-suave: #a3b3c2;
@@ -72,6 +73,10 @@
   --grafico-grilla: #2b3947;
 }
 
+/* Casi todo lo visual lo resuelve Material UI (ver src/tema.ts, que toma estos colores). Acá queda lo que no es de
+   MUI: la base de la página, la marca de agua, la demo, la vista de tablas en el celular, el gráfico de evolución y
+   el visor de planillas PDF. */
+
 * {
   box-sizing: border-box;
 }
@@ -97,16 +102,32 @@ body {
   font-weight: 600;
 }
 
-h1 {
-  margin: 0 0 0.5rem;
-  font-size: 1.6rem;
-  letter-spacing: -0.01em;
+a {
+  color: var(--color-primario);
 }
 
 :focus-visible {
   outline: 2px solid var(--color-primario);
   outline-offset: 2px;
 }
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* Quien pidió menos movimiento en su sistema no ve animaciones. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------- Íconos y logo (componentes/Iconos.tsx) ---------- */
 
 .icono {
   width: 1.375rem;
@@ -147,14 +168,6 @@ h1 {
   }
 }
 
-/* Botón con solo un ícono (ej.: modo oscuro en Configuración). */
-.boton-secundario.boton-icono {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.5rem 0.75rem;
-}
-
 .logo {
   width: 1.75rem;
   height: 1.75rem;
@@ -169,30 +182,11 @@ h1 {
   stroke: var(--logo-flecha);
 }
 
-@keyframes aparecer-fondo {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes aparecer {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-}
-
-/* Quien pidió menos movimiento en su sistema no ve animaciones. */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-  }
-}
+/* ---------- Página ---------- */
 
 .contenedor {
   position: relative; /* por encima de la marca de agua */
+  width: 100%; /* dentro de la columna del Layout, que es flex: sin esto se achica al ancho de lo que tiene */
   max-width: var(--ancho-contenido);
   margin: 0 auto;
   padding: 1.5rem 1rem;
@@ -202,6 +196,7 @@ h1 {
 .marca-agua {
   position: fixed;
   inset: 0;
+  left: var(--ancho-menu, 0px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -223,302 +218,25 @@ h1 {
   height: min(36vw, 36vh);
 }
 
-@media print {
-  .marca-agua {
-    display: none;
-  }
-}
-
-.texto-suave {
-  color: var(--color-texto-suave);
-  margin: 0 0 1rem;
-}
-
-.tarjeta {
-  background: var(--color-superficie);
-  border: 2px solid var(--color-borde);
-  border-radius: var(--radio);
-  padding: 1.5rem;
-  box-shadow: var(--sombra);
-}
-
-/* ---------- Formularios ---------- */
-
-.campo {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  margin-bottom: 1rem;
-  font-weight: 600;
-}
-
-.campo input,
-.campo select,
-.campo textarea,
-.filtros input,
-.filtros select {
-  padding: 0.625rem 0.75rem;
-  border: 2px solid var(--color-borde);
-  border-radius: var(--radio);
-  font: inherit;
-  font-weight: 600;
-  background: var(--color-superficie);
-  color: inherit;
-  width: 100%;
-}
-
-.campo textarea {
-  resize: vertical;
-}
-
-/* Safari del iPhone le da a los campos de fecha un ancho mínimo propio y no respeta width: 100%:
-   sin esto, el campo se sale de la pantalla en el celular. */
-input[type="date"] {
-  -webkit-appearance: none;
-  appearance: none;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 2.75rem;
-}
-
-input[type="date"]::-webkit-date-and-time-value {
-  text-align: left;
-  margin: 0; /* Safari le suma un margen propio y el campo queda más alto que los demás */
-}
-
-/* Dato que completa el sistema (ej.: la unidad de un test): se ve como campo pero no se escribe. */
-.campo input[readonly] {
-  background: var(--color-fondo);
-  cursor: default;
-}
-
-.campo input[readonly]:focus {
-  outline: none;
-}
-
-.campo input:focus,
-.campo select:focus,
-.campo textarea:focus,
-.filtros input:focus,
-.filtros select:focus {
-  outline: 2px solid var(--color-primario);
-  outline-offset: -1px;
-}
-
-.obligatorio {
-  color: var(--color-error);
-}
-
-.ayuda {
-  color: var(--color-texto-suave);
-  font-weight: 600;
-}
-
-.error-campo {
-  color: var(--color-error);
-  font-weight: 600;
-}
-
-/* Dos columnas en pantallas anchas, una en angostas. */
-.grilla {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16.25rem, 1fr));
-  gap: 0 1rem;
-}
-
-.mensaje-error {
-  color: var(--color-error);
-  background: var(--color-error-fondo);
-  border-radius: var(--radio);
-  padding: 0.5rem 0.75rem;
-  margin: 0 0 1rem;
-}
-
-/* ---------- Botones ---------- */
-
-.boton,
-.boton-secundario {
-  display: inline-block;
-  font: inherit;
-  border-radius: var(--radio);
-  padding: 0.625rem 1rem;
-  cursor: pointer;
-  text-decoration: none;
-  text-align: center;
-  transition: background-color 0.15s, border-color 0.15s, transform 0.1s;
-}
-
-.boton:active:not(:disabled),
-.boton-secundario:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-.boton {
-  background: var(--color-primario);
-  color: var(--color-sobre-primario);
-  border: none;
-  font-weight: 600;
-  box-shadow: var(--sombra);
-}
-
-.boton-eliminar {
-  font: inherit;
-  font-weight: 600;
-  padding: 0.625rem 1rem;
-  border: none;
-  border-radius: var(--radio);
-  background: var(--color-peligro);
-  color: var(--color-sobre-peligro);
-  cursor: pointer;
-}
-
-.boton-eliminar:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.boton:hover:not(:disabled) {
-  background: var(--color-primario-hover);
-}
-
-.boton:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.boton-secundario {
-  background: var(--color-superficie);
-  color: var(--color-texto);
-  border: 2px solid var(--color-borde);
-}
-
-.boton-secundario:hover:not(:disabled) {
-  background: var(--color-fondo);
-  border-color: var(--color-primario);
-}
-
-.boton-secundario:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.encabezado .boton-secundario {
-  padding: 0.375rem 0.75rem;
-  white-space: nowrap;
-}
-
-.boton-menu,
-.boton-cerrar-menu,
+/* Textos que solo van en el celular (ej.: "Deslizá con el dedo" en el editor de rutinas). */
 .solo-angosto {
   display: none;
 }
 
-/* En la compu el panel del menú no forma una caja: sus hijos van directo en la barra del encabezado. */
-.panel-menu {
-  display: contents;
-}
-
-.fondo-menu {
-  display: none;
-}
-
-/* ---------- Login ---------- */
-
-.login {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
-  background: radial-gradient(circle at 50% 0%, var(--color-primario-suave), var(--color-fondo) 60%);
-}
-
-.login-formulario {
-  width: 100%;
-  max-width: 25rem;
-  padding: 2rem;
-  box-shadow: var(--sombra-alta);
-  animation: aparecer 0.25s ease-out;
-}
-
-.login-marca {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 0.5rem;
-}
-
-.login-marca h1 {
-  margin: 0;
-  line-height: 1.1;
-}
-
-.login-marca .texto-suave {
-  margin: 0;
-  font-size: 0.9rem;
-}
-
-.login-marca .logo {
-  width: 2.5rem;
-  height: 2.5rem;
-}
-
-.login-formulario .boton {
-  width: 100%;
-}
-
-/* "Ver demo", separado del ingreso con una línea. */
-.login-demo {
-  margin-top: 1.5rem;
-  padding-top: 1rem;
-  border-top: 2px solid var(--color-borde);
-  text-align: center;
-}
-
-.login-demo p {
-  margin: 0 0 0.5rem;
-}
-
-/* Para quien entra por primera vez: se distingue de "Ingresar" (relleno) con el borde y el fondo suave del color
-   de marca, sin competir con él. */
-.boton-demo {
-  width: 100%;
-  padding: 0.75rem 1rem;
-  border: 2px solid var(--color-primario);
-  border-radius: var(--radio);
-  background: var(--color-primario-suave);
-  color: var(--color-primario);
-  font: inherit;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  transition: background-color 0.15s, transform 0.1s;
-}
-
-.boton-demo:hover:not(:disabled) {
-  background: var(--color-superficie);
-}
-
-.boton-demo:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-.boton-demo span {
-  display: inline-block;
-  margin-left: 0.25rem;
-  transition: transform 0.15s;
-}
-
-.boton-demo:hover:not(:disabled) span {
-  transform: translateX(3px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .boton-demo,
-  .boton-demo span {
-    transition: none;
+/* Ayudas que dependen de si hay mouse (PC) o se toca la pantalla (celular, tablet). */
+@media (hover: none) {
+  .solo-mouse {
+    display: none;
   }
 }
+
+@media (hover: hover) {
+  .solo-tactil {
+    display: none;
+  }
+}
+
+/* ---------- Demo ---------- */
 
 /* Franja de la demo: arriba de todo, fija, en los colores de aviso. */
 .franja-demo {
@@ -533,91 +251,13 @@ input[type="date"]::-webkit-date-and-time-value {
   font-size: 0.95rem;
 }
 
-/* Ventana de confirmación (componentes/Confirmar.tsx), en lugar del aviso del navegador: con los colores, bordes
-   y botones de la app. En el celular, apoyada abajo y a todo el ancho, cerca del pulgar. */
-.dialogo-confirmar {
-  width: min(28rem, calc(100% - 2rem));
-  padding: 1.25rem;
-  border: 2px solid var(--color-borde);
-  border-radius: var(--radio);
-  background: var(--color-superficie);
-  color: var(--color-texto);
-  box-shadow: var(--sombra-alta);
-  animation: aparecer 0.15s ease-out;
-}
-
-.dialogo-confirmar::backdrop {
-  background: rgba(15, 23, 32, 0.55);
-}
-
-.dialogo-confirmar h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1.15rem;
-}
-
-.dialogo-confirmar p {
-  margin: 0 0 1.25rem;
-  color: var(--color-texto-suave);
-}
-
-/* "Guardar en" del editor de rutinas: buscador y lista de alumnos que se desliza. */
-.dialogo-guardar-en input[type="search"] {
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.lista-guardar-en {
-  list-style: none;
-  margin: 0.75rem 0 1rem;
-  padding: 0;
-  max-height: min(18rem, 45vh);
-  overflow-y: auto;
-  border: 2px solid var(--color-borde);
-  border-radius: var(--radio);
-}
-
-.lista-guardar-en li + li {
-  border-top: 1px solid var(--color-borde);
-}
-
-.lista-guardar-en li.texto-suave {
-  padding: 0.6rem 0.75rem;
-}
-
-.lista-guardar-en button {
-  display: block;
-  width: 100%;
-  padding: 0.6rem 0.75rem;
-  text-align: left;
-  text-decoration: none;
-}
-
-.lista-guardar-en button:hover:not(:disabled) {
-  background: var(--color-fondo);
-}
-
-.dialogo-confirmar h2:last-of-type + .acciones {
-  margin-top: 1rem;
-}
-
-@media (max-width: 760px) {
-  .dialogo-confirmar {
-    width: calc(100% - 1.5rem);
-    margin: auto auto calc(0.75rem + env(safe-area-inset-bottom));
-  }
-
-  .dialogo-confirmar .acciones > * {
-    flex: 1;
-  }
-}
-
 /* Aviso al tocar en la demo algo que no se puede usar (WhatsApp, descargas, Configuración). */
 .aviso-demo {
   position: fixed;
   left: 50%;
   bottom: 1.5rem;
   transform: translateX(-50%);
-  z-index: 30;
+  z-index: 1500; /* arriba de las ventanas de MUI (1300) */
   width: max-content;
   max-width: calc(100% - 2rem);
   padding: 0.75rem 1rem;
@@ -630,7 +270,7 @@ input[type="date"]::-webkit-date-and-time-value {
   animation: aparecer 0.2s ease-out;
 }
 
-/* Demo: botón de contacto, siempre a la vista. En la compu, flotando abajo a la derecha; en el celular, una barra
+/* Botón de contacto, siempre a la vista. En la compu, flotando abajo a la derecha; en el celular, una barra
    abajo de todo. El contenido deja lugar abajo para que el botón no tape lo último de la pantalla. */
 .boton-info-demo {
   position: fixed;
@@ -659,7 +299,6 @@ input[type="date"]::-webkit-date-and-time-value {
 .boton-info-demo .icono {
   width: 1.25rem;
   height: 1.25rem;
-  flex-shrink: 0;
 }
 
 .contenedor.con-boton-info {
@@ -671,196 +310,14 @@ input[type="date"]::-webkit-date-and-time-value {
   bottom: 5rem;
 }
 
-@media (max-width: 760px) {
-  .boton-info-demo {
-    left: 0.75rem;
-    right: 0.75rem;
-    bottom: calc(0.75rem + env(safe-area-inset-bottom));
-    padding: 0.75rem 1rem;
-    font-size: 0.9rem;
-    text-align: center;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .boton-info-demo {
-    transition: none;
-  }
-}
-
 @media print {
+  .marca-agua,
   .boton-info-demo {
     display: none;
   }
 }
 
-/* "¿Olvidaste tu contraseña?" y "Volver a ingresar", debajo del botón. */
-.enlace-login {
-  display: block;
-  margin-top: 1rem;
-  text-align: center;
-  text-decoration: none;
-}
-
-/* ---------- Encabezado ---------- */
-
-.encabezado {
-  position: relative; /* por encima de la marca de agua */
-  background: var(--color-superficie);
-  border-bottom: 2px solid var(--color-borde);
-  box-shadow: var(--sombra);
-}
-
-.encabezado-contenido {
-  max-width: var(--ancho-contenido);
-  margin: 0 auto;
-  padding: 0.75rem 1rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-}
-
-.marca {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-weight: 700;
-  color: var(--color-texto);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.encabezado-usuario {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.menu {
-  display: flex;
-  gap: 0.25rem;
-  flex: 1;
-}
-
-.menu a {
-  color: var(--color-texto-suave);
-  text-decoration: none;
-  padding: 0.375rem 0.625rem;
-  border-radius: var(--radio);
-  transition: background-color 0.15s, color 0.15s;
-}
-
-.menu a:hover {
-  background: var(--color-fondo);
-  color: var(--color-texto);
-}
-
-/* NavLink agrega la clase "active" al link de la página actual. */
-.menu a.active {
-  background: var(--color-primario-suave);
-  color: var(--color-primario);
-  font-weight: 600;
-}
-
-/* ---------- Páginas ---------- */
-
-a {
-  color: var(--color-primario);
-}
-
-h2 {
-  margin: 0 0 1rem;
-  font-size: 1.1rem;
-}
-
-/* Título a la izquierda y botones a la derecha. Si los botones no entran al lado del título, bajan, pero siguen a la
-   derecha (regla de toda la app: los botones nunca quedan sueltos a la izquierda). */
-.pagina-encabezado {
-  display: flex;
-  justify-content: flex-end;
-  align-items: flex-start;
-  gap: 1rem;
-  flex-wrap: wrap;
-  margin-bottom: 1rem;
-}
-
-.pagina-encabezado > :first-child:not(:only-child),
-.pagina-encabezado > :is(h1, h2, div:not(.acciones)):only-child {
-  margin-right: auto; /* el título va a la izquierda aunque esté solo (sin botones al lado) */
-}
-
-/* Acciones de cada rutina: si no entran en un renglón, bajan alineadas a la derecha (sin cortar ninguna). */
-.tabla td.acciones-rutina {
-  text-align: right;
-}
-
-.acciones-rutina > * {
-  white-space: nowrap;
-}
-
-.pagina-encabezado .acciones {
-  justify-content: flex-end;
-}
-
-.volver {
-  display: inline-block;
-  margin-bottom: 0.75rem;
-  text-decoration: none;
-}
-
-.acciones {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-.seccion {
-  margin-bottom: 1rem;
-}
-
-/* Botones de un formulario, en toda la app: abajo a la derecha, primero Cancelar y después Guardar. */
-.acciones-formulario {
-  justify-content: flex-end;
-}
-
-.acciones-formulario > :is(.boton, .boton-eliminar) {
-  order: 1;
-}
-
-.filtros {
-  display: grid;
-  grid-template-columns: 1fr auto auto;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-
-.filtros select {
-  width: auto;
-}
-
-.insignia {
-  display: inline-block;
-  padding: 2px 0.5rem;
-  border-radius: 999px;
-  font-size: 0.85rem;
-  background: var(--color-fondo);
-  border: 2px solid var(--color-borde);
-  color: var(--color-texto-suave);
-}
-
-.insignia-ok {
-  background: var(--color-ok-fondo);
-  border-color: var(--color-ok-borde);
-  color: var(--color-ok);
-}
-
-/* ---------- Tablas ---------- */
-
-.tabla-contenedor {
-  overflow-x: auto;
-}
+/* ---------- Tablas (Table de MUI con className="tabla") ---------- */
 
 .tabla {
   width: 100%;
@@ -907,6 +364,10 @@ h2 {
   color: var(--color-primario);
 }
 
+.numero {
+  text-align: right;
+}
+
 .sin-salto {
   white-space: nowrap;
 }
@@ -915,405 +376,74 @@ h2 {
   white-space: pre-line;
 }
 
-/* ---------- Ficha (lista de datos) ---------- */
-
-.datos {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13.75rem, 1fr));
-  gap: 1rem;
-  margin: 0;
+.texto-recortado {
+  max-width: 26.25rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.datos-texto {
-  grid-template-columns: 1fr;
+.celda-acciones {
+  white-space: nowrap;
+  text-align: right;
 }
 
-.dato dt {
-  font-size: 0.85rem;
-  margin-bottom: 2px;
-}
+/* ---------- Gráfico de evolución (GraficoEvolucion.tsx) ---------- */
 
-.dato dd {
-  margin: 0;
-  color: var(--color-texto-suave);
-  white-space: pre-line;
-}
-
-/* Franja de resumen arriba de la ficha del alumno: cuatro casillas, dos por fila en el celular. */
-.resumen-alumno {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-
-.resumen-alumno-cargando {
-  min-height: 6.5rem;
-}
-
-.casilla-resumen {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.375rem;
-  padding: 0.875rem 1rem;
-  color: inherit;
-  text-decoration: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-
-.casilla-resumen:hover {
-  border-color: var(--color-primario);
-  box-shadow: var(--sombra-alta);
-}
-
-.casilla-resumen-titulo {
-  font-size: 0.85rem;
-  color: var(--color-texto-suave);
-}
-
-.casilla-resumen-valor {
-  font-size: 1.1rem;
-  font-weight: 700;
-}
-
-/* Primera casilla: "Membresía:", "Perfil:" y "Estado:", uno por línea. */
-.casilla-resumen-linea {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.375rem;
-}
-
-.casilla-resumen-detalle {
-  font-size: 0.9rem;
-  color: var(--color-texto-suave);
-}
-
-@media (max-width: 760px) {
-  .resumen-alumno {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.ultimos-ingresos {
-  margin-top: 1.5rem;
-}
-
-/* ---------- Panel principal (Inicio) ---------- */
-
-/* Números destacados (Inicio y Asistencias): tantos por fila como entren. Uno solo no se estira a todo el ancho. */
-.indicadores {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: 0.75rem;
-  margin: 0.5rem 0 1rem;
-}
-
-/* Inicio: 4 tarjetas por fila (2 en el celular), todas del mismo ancho; la de cumpleaños, sola en la fila de
-   abajo y centrada. */
-.indicadores-inicio {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-.indicadores-inicio > .indicador {
-  flex: 0 0 calc((100% - 3 * 0.75rem) / 4);
-  min-width: 0;
-}
-
-@media (max-width: 760px) {
-  .indicadores-inicio > .indicador {
-    flex-basis: calc((100% - 0.75rem) / 2);
-  }
-}
-
-.lista-cumples {
-  margin: 0.25rem 0 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.lista-cumples li {
-  display: flex;
-  flex-direction: column;
-}
-
-.lista-cumples a {
-  text-decoration: none;
-}
-
-.lista-cumples span {
-  font-size: 0.9rem;
-}
-
-/* Asistencias: los cuadros no se estiran a todo el ancho; todos del mismo tamaño. */
-.indicadores-compactos {
-  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 18rem));
-}
-
-/* En el celular, uno debajo del otro a todo el ancho (de a dos no entran los nombres largos). */
-@media (max-width: 760px) {
-  .indicadores-compactos {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.indicador {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 1rem;
-  font: inherit;
-  font-weight: 600;
-  color: inherit;
-  text-align: left;
-  text-decoration: none;
-  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
-}
-
-/* Las tarjetas de Inicio se tocan: llevan a Alumnos o abren la lista de nombres. */
-a.indicador,
-button.indicador {
-  cursor: pointer;
-}
-
-a.indicador:hover,
-button.indicador:hover {
-  border-color: var(--color-primario);
-  box-shadow: var(--sombra-alta);
-  transform: translateY(-2px);
-}
-
-/* En pantallas táctiles el "hover" queda pegado después de tocar. */
-@media (hover: none) {
-  a.indicador:hover,
-  button.indicador:hover {
-    transform: none;
-    box-shadow: var(--sombra);
-  }
-}
-
-.indicador.activo {
-  border-color: var(--color-primario);
-  background: var(--color-primario-suave);
-}
-
-.indicador .icono {
-  color: var(--color-primario);
-}
-
-/* Inicio: saludo y fecha en una línea; debajo, las tarjetas y al final los tres accesos, con Registrar
-   asistencia en el medio. */
-.cabecera-inicio {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.5rem 1rem;
-  margin-bottom: 2.75rem; /* las tarjetas, unos 20 px más abajo que el resto de las pantallas */
-}
-
-.cabecera-inicio h1,
-.cabecera-inicio p {
-  margin: 0;
-}
-
-.accesos-inicio {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.75rem 1.5rem;
-  margin-top: 5.125rem;
-}
-
-.boton-inicio {
-  min-width: 14rem;
-  padding-block: 1rem;
-}
-
-/* En el celular: Registrar asistencia primero (es lo que más se usa) y los botones más bajos. */
-@media (max-width: 760px) {
-  .cabecera-inicio {
-    margin-bottom: 1.5rem;
-  }
-
-  .accesos-inicio {
-    gap: 0.5rem;
-    margin-top: 1rem;
-  }
-
-  .boton-inicio {
-    min-width: 0;
-    padding-block: 0.625rem;
-  }
-
-  .boton-asistencia {
-    order: -1;
-  }
-}
-
-.indicador-etiqueta {
-  font-size: 0.85rem;
-  color: var(--color-texto-suave);
-}
-
-.indicador-valor {
-  font-size: 2rem;
-  font-weight: 700;
-  line-height: 1.15;
-}
-
-/* Un nombre en lugar de un número: más chico, y abajo, a la altura del número del cuadro de al lado. */
-.indicador-valor-texto {
-  margin-top: auto;
-  font-size: 1.25rem;
-}
-
-.filtros-asistencia {
-  grid-template-columns: 1fr auto;
-}
-
-.lista-asistencia {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.lista-asistencia button {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
+.grafico-svg {
   width: 100%;
-  padding: 0.75rem 1rem;
-  border: 2px solid var(--color-borde);
-  border-radius: var(--radio);
-  background: var(--color-superficie);
-  color: inherit;
-  font: inherit;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.grafico-grilla {
+  stroke: var(--grafico-grilla);
+  stroke-width: 2;
+}
+
+.grafico-eje {
+  fill: var(--color-texto-suave);
+  font-size: 13px;
   font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.15s, background-color 0.15s;
 }
 
-.lista-asistencia button:hover,
-.lista-asistencia button.presente {
-  border-color: var(--color-primario);
-}
-
-.lista-asistencia button.presente {
-  background: var(--color-primario-suave);
-}
-
-.fila-configuracion {
-  padding: 0.75rem 0;
-  border-top: 2px solid var(--color-borde);
-}
-
-.fila-configuracion:first-child {
-  padding-top: 0;
-  border-top: none;
-}
-
-/* El texto a la izquierda y el botón a la derecha. Si no entran en una línea, el botón baja, pero sigue a la
-   derecha (margin-left: auto). */
-.fila-configuracion-dato {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  min-height: 2.5rem;
-}
-
-.fila-configuracion-dato > :first-child {
-  min-width: 0;
-  overflow-wrap: anywhere; /* emails largos */
-}
-
-.fila-configuracion-dato > :not(:first-child) {
-  margin-left: auto;
-}
-
-.fila-configuracion .formulario-pago {
-  margin: 0.75rem 0 0;
-}
-
-.mensaje-ok {
-  padding: 0.625rem 0.75rem;
-  border: 2px solid var(--color-ok-borde);
-  border-radius: var(--radio);
-  background: var(--color-ok-fondo);
-  color: var(--color-ok);
-  animation: aparecer 0.2s ease-out;
-}
-
-.lista-panel {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.lista-panel li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.25rem 1rem;
-  padding: 0.625rem 0;
-  border-top: 2px solid var(--color-borde);
-}
-
-.lista-panel li > :is(a, span) {
-  margin: 0;
-}
-
-.lista-panel a {
-  text-decoration: none;
-}
-
-/* El cumpleaños de hoy, en el color de marca. */
-.cumple-hoy {
-  color: var(--color-primario);
+.grafico-rotulo {
+  fill: var(--color-texto);
+  font-size: 14px;
   font-weight: 700;
 }
 
-/* ---------- Rutinas ---------- */
-
-.opciones-bloque {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 1rem;
+.grafico-linea {
+  fill: none;
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
 
-.opcion-bloque {
-  font: inherit;
-  font-weight: 600;
-  text-align: left;
-  padding: 1.25rem;
-  border: 2px solid var(--color-borde);
-  border-radius: var(--radio);
-  background: var(--color-superficie);
-  color: var(--color-texto);
+/* Anillo del color de la superficie para que los puntos se distingan sobre las líneas. */
+.grafico-punto {
+  stroke: var(--color-superficie);
+  stroke-width: 2.5;
+}
+
+.grafico-zona {
+  fill: transparent;
   cursor: pointer;
-  transition: border-color 0.15s, color 0.15s, box-shadow 0.15s;
 }
 
-.opcion-bloque:hover {
-  box-shadow: var(--sombra-alta);
-  border-color: var(--color-primario);
-  color: var(--color-primario);
+.muestra-serie {
+  display: inline-block;
+  width: 0.875rem;
+  height: 0.3125rem;
+  border-radius: 2px;
+  vertical-align: middle;
+  margin-right: 0.375rem;
 }
 
-/* Visor de la planilla PDF (pdf.js necesita un contenedor con posición absoluta). */
+/* ---------- Visor de la planilla PDF (PlanillaEditable.tsx) ---------- */
+
+/* pdf.js necesita un contenedor con posición absoluta. */
 .visor-pdf-marco {
   position: relative;
   height: 78vh;
@@ -1341,1034 +471,46 @@ button.indicador:hover {
   --annotation-unfocused-field-background: none;
 }
 
-.acciones-planilla {
-  margin-top: 1rem;
-}
-
-.visor-pdf-cargando {
+.visor-pdf-aviso {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0;
-  color: var(--color-texto-suave);
-}
-
-/* ---------- Secciones desplegables (ficha del alumno) ---------- */
-
-.desplegable {
-  padding: 0;
-}
-
-.desplegable summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 1rem 1.5rem;
-  cursor: pointer;
-  list-style: none; /* oculta el triángulo propio del navegador */
-  border-radius: var(--radio);
-}
-
-.desplegable summary::-webkit-details-marker {
-  display: none;
-}
-
-.desplegable summary:hover {
-  background: var(--color-fondo);
-}
-
-.desplegable summary:focus-visible {
-  outline: 2px solid var(--color-primario);
-  outline-offset: -2px;
-}
-
-.desplegable summary h2 {
-  margin: 0;
-}
-
-/* Flecha: apunta hacia abajo cerrada y hacia arriba abierta. */
-.desplegable summary::after {
-  content: "";
-  width: 0.5rem;
-  height: 0.5rem;
-  border-right: 3px solid var(--color-texto-suave);
-  border-bottom: 3px solid var(--color-texto-suave);
-  transform: rotate(45deg);
-  transition: transform 0.15s;
-  flex-shrink: 0;
-}
-
-.desplegable[open] summary::after {
-  transform: rotate(-135deg);
-}
-
-.desplegable[open] summary {
-  border-bottom: 2px solid var(--color-borde);
-  border-radius: var(--radio) var(--radio) 0 0;
-}
-
-.desplegable[open] .desplegable-contenido {
-  animation: aparecer 0.18s ease-out;
-}
-
-.desplegable-contenido {
-  padding: 1rem 1.5rem 1.5rem;
-}
-
-/* ---------- Anotaciones ---------- */
-
-.separador {
-  border-top: 2px solid var(--color-borde);
-  margin: 0.5rem 0 1rem;
-}
-
-.lista-encabezado {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.5rem;
-}
-
-.lista-encabezado > * {
-  margin: 0;
-}
-
-.lista-encabezado select {
-  padding: 0.375rem 0.625rem;
-  border: 2px solid var(--color-borde);
-  border-radius: var(--radio);
-  font: inherit;
-  background: var(--color-superficie);
-  color: inherit;
-}
-
-.lista-anotaciones {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.anotacion {
-  border-top: 2px solid var(--color-borde);
-  padding: 0.75rem 0;
-}
-
-.anotacion p {
-  margin: 0.375rem 0 0;
-}
-
-.anotacion-cabecera {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-/* Sin márgenes propios (la fecha es un .texto-suave, que trae margen abajo): tipo, fecha y acciones en la misma línea. */
-.anotacion-cabecera > * {
-  margin: 0;
-}
-
-.anotacion-acciones {
-  margin-left: auto;
-  display: flex;
-  gap: 0.25rem;
-}
-
-.boton-desplegar {
-  width: 100%;
-  margin-top: 0.25rem;
-}
-
-.boton-link {
-  background: none;
-  border: none;
-  padding: 0.25rem 0.375rem;
-  font: inherit;
-  font-size: 0.9rem;
-  color: var(--color-primario);
-  text-decoration: none; /* los que son enlaces (<a>), iguales a los que son botones */
-  cursor: pointer;
-  border-radius: var(--radio);
-}
-
-.boton-link:hover {
-  background: var(--color-fondo);
-}
-
-.boton-ampliar {
-  padding: 0 0.25rem;
-  margin-left: 0.25rem;
-}
-
-.boton-link.peligro {
-  color: var(--color-error);
-}
-
-/* ---------- Evaluaciones ---------- */
-
-.insignia-alerta {
-  background: var(--color-error-fondo);
-  border-color: var(--color-error-borde);
-  color: var(--color-error);
-}
-
-.insignia-aviso {
-  background: var(--color-aviso-fondo);
-  border-color: var(--color-aviso-borde);
-  color: var(--color-aviso);
-}
-
-.proxima-evaluacion {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  margin: 0 0 1rem;
-}
-
-/* Datos secundarios de una pantalla: más chicos y en gris. */
-.proxima-evaluacion.discreta {
-  color: var(--color-texto-suave);
-  font-size: 0.9rem;
-}
-
-.texto-chico {
-  font-size: 0.9rem;
-}
-
-/* "Evolución" más grande, con la ayuda de los gráficos en la misma línea, a la derecha. */
-.titulo-evolucion {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.25rem 1rem;
-  margin-bottom: 1rem;
-}
-
-.titulo-evolucion h2 {
-  margin: 0;
-  font-size: 1.5rem;
-}
-
-.titulo-evolucion p {
-  margin: 0;
-}
-
-/* Fecha (angosta, del ancho de la fecha) y Observaciones en la misma fila. */
-.fecha-y-observaciones {
-  display: grid;
-  grid-template-columns: minmax(11rem, 14rem) 1fr;
-  gap: 0 1rem;
-}
-
-@media (max-width: 640px) {
-  .fecha-y-observaciones {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.fila-resultado {
-  border: 2px solid var(--color-borde);
-  border-radius: var(--radio);
-  padding: 0.75rem 0.75rem 0;
-  margin-bottom: 0.75rem;
-}
-
-.fila-resultado-campos {
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr 0.8fr 1.4fr;
-  gap: 0 0.75rem;
-}
-
-.fila-resultado-pie {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-}
-
-.fila-resultado-pie .campo {
-  flex: 1;
-}
-
-.fila-resultado-pie .boton-link {
-  margin-top: 1.75rem;
-}
-
-/* ---------- Pruebas ---------- */
-
-.formulario-prueba {
-  display: grid;
-  grid-template-columns: 2fr 1.2fr 0.8fr auto;
-  gap: 0 0.75rem;
-  align-items: start;
-}
-
-.formulario-prueba-acciones {
-  margin-top: 1.625rem;
-}
-
-/* Configurar membresías → Nueva membresía: nombre, precio y botones en una fila. */
-.formulario-membresia {
-  display: grid;
-  grid-template-columns: 2fr 1fr auto;
-  gap: 0 0.75rem;
-  align-items: start;
-}
-
-/* Configuración → Perfiles: nombre, meses, contraseña y botones en una fila. */
-.formulario-perfil {
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr auto;
-  gap: 0 0.75rem;
-  align-items: start;
-}
-
-.casilla {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
-}
-
-/* ---------- Pagos ---------- */
-
-.numero {
-  text-align: right;
-}
-
-.primera-mayuscula::first-letter {
-  text-transform: uppercase;
-}
-
-.pago-plan {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
-  font-weight: 600;
-}
-
-.pago-plan select {
-  padding: 0.375rem 0.625rem;
-  border: 2px solid var(--color-borde);
-  border-radius: var(--radio);
-  font: inherit;
-  background: var(--color-superficie);
-  color: inherit;
-  max-width: 100%;
-}
-
-.pago-estado {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  flex-wrap: wrap;
-  margin-bottom: 0.75rem;
-}
-
-/* Sin el margen de párrafo de .texto-suave: con él, el texto queda más arriba que el resto de la fila. */
-.pago-estado > * {
-  margin: 0;
-}
-
-.pago-saldo {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  background: var(--color-error-fondo);
-  border-radius: var(--radio);
-  padding: 0.5rem 0.75rem;
-  margin-bottom: 0.75rem;
-}
-
-.fila-plan {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-/* Link secundario, poco llamativo (ej.: "Ir a Membresías"). */
-.link-discreto {
-  font-size: 0.9rem;
-  color: var(--color-texto-suave);
-  text-decoration: none;
-  white-space: nowrap;
-  padding-top: 0.375rem;
-}
-
-.link-discreto:hover {
-  color: var(--color-primario);
-  text-decoration: underline;
-}
-
-.deuda-titulo {
-  margin: 0 0 0.25rem;
-}
-
-.lista-deuda {
-  margin: 0;
-  padding-left: 1.125rem;
-  font-size: 0.9rem;
-  color: var(--color-texto-suave);
-}
-
-/* Con borde y sin relleno: el botón que más resalta en cada pantalla tiene que ser la acción principal. */
-.boton-whatsapp {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.25rem 0.625rem;
-  border: 2px solid var(--color-whatsapp);
-  border-radius: var(--radio);
-  background: var(--color-superficie);
-  color: var(--color-whatsapp);
-  font-size: 0.9rem;
-  text-decoration: none;
-  vertical-align: middle;
-}
-
-.boton-whatsapp:hover {
-  background: var(--color-ok-fondo);
-}
-
-.boton-whatsapp .icono {
-  width: 1.125rem;
-  height: 1.125rem;
-}
-
-.celda-acciones {
-  white-space: nowrap;
-  text-align: right;
-}
-
-.formulario-pago {
-  border: 2px solid var(--color-borde);
-  border-radius: var(--radio);
-  padding: 1rem;
-  margin-bottom: 0.5rem;
-}
-
-.formulario-pago h3 {
-  margin: 0 0 0.75rem;
-  font-size: 1rem;
-}
-
-/* Registrar pago, solo en pantallas anchas (en el celular, como antes): los campos repartidos en columnas
-   iguales, cada uno centrado en la suya y tan ancho como su título (con un mínimo para que entren la fecha
-   y el importe; contain hace que el control no imponga su ancho propio). */
-@media (min-width: 761px) {
-  /* El recuadro se divide en 2 columnas iguales: fecha y cantidad (o concepto) centrados en la izquierda,
-     medio de pago e importe centrados en la derecha. */
-  .formulario-registrar-pago > .grilla-pago {
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0 1.5rem;
-  }
-
-  .grilla-pago > * {
-    justify-self: center;
-  }
-
-  /* Con lugar para los cuatro (desde ~1100 px), en una sola fila, cada uno centrado en un cuarto. */
-  @media (min-width: 1100px) {
-    .formulario-registrar-pago > .grilla-pago {
-      grid-template-columns: repeat(4, 1fr);
-    }
-  }
-
-  .grilla-pago .campo > :is(input, select) {
-    contain: inline-size;
-    min-width: 10rem;
-  }
-
-  /* El título y el tipo de pago, a la izquierda; el resto en una columna del ancho de los campos, centrada
-     en el recuadro. Los textos se acomodan a ese ancho (contain) en lugar de estirarlo. */
-  .formulario-registrar-pago {
-    display: grid;
-    grid-template-columns: 1fr max-content 1fr;
-  }
-
-  .formulario-registrar-pago > * {
-    grid-column: 2;
-  }
-
-  /* Título, tipo de pago, el texto de qué período cubre y los avisos de error (ej.: "no tiene una membresía
-     asignada"): a la izquierda y a todo el ancho. */
-  .formulario-registrar-pago > :is(h3, .opciones-tipo, p.texto-suave, p.mensaje-error) {
-    grid-column: 1 / -1;
-    contain: none;
-  }
-
-  .formulario-registrar-pago > p {
-    contain: inline-size;
-  }
-
-  .formulario-registrar-pago > .acciones {
-    grid-column: 1 / -1;
-  }
-}
-
-.opciones-tipo {
-  display: flex;
-  gap: 1rem;
-  flex-wrap: wrap;
-  margin-bottom: 1rem;
-}
-
-.opciones-tipo label {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  cursor: pointer;
-}
-
-.filtros-chips {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  margin-bottom: 1rem;
-}
-
-/* Filtro en desplegable: solo en el celular, en lugar de los botones. */
-.filtro-desplegable {
-  display: none;
-}
-
-@media (max-width: 760px) {
-  .filtro-desplegable {
-    display: block;
-    width: 100%;
-    margin-bottom: 1rem;
-    padding: 0.625rem 0.75rem;
-    border: 2px solid var(--color-borde);
-    border-radius: var(--radio);
-    font: inherit;
-    font-weight: 600;
-    background: var(--color-superficie);
-    color: var(--color-texto);
-  }
-
-  .filtros-chips-cuotas {
-    display: none;
-  }
-}
-
-.chip {
-  font: inherit;
-  font-size: 0.9rem;
-  padding: 0.375rem 0.75rem;
-  border-radius: 999px;
-  border: 2px solid var(--color-borde);
-  background: var(--color-superficie);
-  color: var(--color-texto);
-  cursor: pointer;
-}
-
-.chip-activo {
-  background: var(--color-primario);
-  border-color: var(--color-primario);
-  color: var(--color-sobre-primario);
-}
-
-.filtros-rango {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  margin-bottom: 0.5rem;
-}
-
-.filtros-rango .campo input {
-  width: auto;
-}
-
-.filtros-rango .acciones {
-  margin-bottom: 1rem;
-}
-
-.totales {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-
-.total {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
   padding: 1rem;
   text-align: center;
-}
-
-.total strong {
-  font-size: 1.2rem;
-}
-
-/* El total se distingue solo por el color del monto: un borde de color se confundiría con algo seleccionado. */
-.total-principal strong {
-  color: var(--color-primario);
-}
-
-/* ---------- Gráficos de evolución ---------- */
-
-.graficos {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(23.75rem, 100%), 1fr));
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
-
-.grafico {
-  margin: 0;
-  padding: 1rem;
-}
-
-.grafico h3 {
-  margin: 0 0 0.5rem;
-  font-size: 1rem;
-}
-
-.grafico-metricas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.5rem;
-  margin: 0 0 0.5rem;
-  font-size: 0.9rem;
   color: var(--color-texto-suave);
 }
 
-.grafico-svg {
-  width: 100%;
-  height: auto;
-  display: block;
-  overflow: visible;
-}
-
-.grafico-grilla {
-  stroke: var(--grafico-grilla);
-  stroke-width: 2;
-}
-
-.grafico-eje {
-  fill: var(--color-texto-suave);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.grafico-linea {
-  fill: none;
-  stroke-width: 3.5;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-
-/* Anillo del color de la superficie para que los puntos se distingan sobre las líneas. */
-.grafico-punto {
-  stroke: var(--color-superficie);
-  stroke-width: 2.5;
-}
-
-.grafico-zona {
-  fill: transparent;
-  cursor: pointer;
-}
-
-.grafico-detalle {
-  margin: 0.25rem 0 0;
-  font-size: 0.9rem;
-}
-
-/* Ayudas que dependen de si hay mouse (PC) o se toca la pantalla (celular, tablet). */
-@media (hover: none) {
-  .solo-mouse {
-    display: none;
-  }
-}
-
-@media (hover: hover) {
-  .solo-tactil {
-    display: none;
-  }
-}
-
-
-.subtitulo {
-  margin: 0;
-}
-
-.grafico-rotulo {
-  fill: var(--color-texto);
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.grafico-leyenda {
-  display: flex;
-  gap: 1rem;
-  font-size: 0.85rem;
-  color: var(--color-texto-suave);
-  margin-top: 0.25rem;
-}
-
-.muestra-serie {
-  display: inline-block;
-  width: 0.875rem;
-  height: 0.3125rem;
-  border-radius: 2px;
-  vertical-align: middle;
-  margin-right: 0.375rem;
-}
-
-/* ---------- Listas y búsqueda ---------- */
-
-.filtros-simple {
-  grid-template-columns: minmax(0, 26.25rem);
-}
-
-/* Botones de Membresías: en una fila. En el celular, "Registrar pago" a lo ancho y el menú "⋯" al lado. */
-.acciones-pagos {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.menu-mas {
-  display: none;
-  position: relative;
-}
-
-.menu-mas summary {
-  list-style: none;
-  padding-inline: 1rem;
-  font-size: 1.25rem;
-  line-height: 1.2;
-}
-
-.menu-mas summary::-webkit-details-marker {
-  display: none;
-}
-
-.menu-mas-opciones {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 0.375rem);
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  min-width: 15rem;
-  padding: 0.375rem;
-  box-shadow: var(--sombra-alta);
-}
-
-.menu-mas-opciones a {
-  padding: 0.75rem;
-  border-radius: var(--radio);
-  color: var(--color-texto);
-  text-decoration: none;
-}
-
-.menu-mas-opciones a:hover {
-  background: var(--color-fondo);
-}
-
-@media (max-width: 760px) {
-  .menu-mas {
-    display: block;
-  }
-
-  .acciones-pagos > .boton {
-    flex: 1;
-  }
-}
-
-/* Fila debajo de la lista principal de una pantalla: los botones a la derecha y, si hay, un texto a la izquierda. */
-.pie-lista {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  margin: 0.5rem 0 1rem;
-}
-
-.pie-lista.acciones {
-  gap: 0.5rem;
-}
-
-.pie-lista > p {
-  margin: 0 auto 0 0;
-}
-
-.buscador {
-  width: 100%;
-  padding: 0.625rem 0.75rem;
-  border: 2px solid var(--color-borde);
-  border-radius: var(--radio);
-  font: inherit;
-  background: var(--color-superficie);
-  color: inherit;
-  margin-bottom: 0.75rem;
-}
-
-.lista-seleccion {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.lista-seleccion button {
-  width: 100%;
-  text-align: left;
-  font: inherit;
-  background: none;
-  border: none;
-  border-top: 2px solid var(--color-borde);
-  padding: 0.625rem 0.5rem;
-  cursor: pointer;
-  color: inherit;
-}
-
-.lista-seleccion button:hover {
-  background: var(--color-fondo);
-}
-
-.texto-recortado {
-  max-width: 26.25rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.boton-peligro {
+.visor-pdf-aviso.error {
   color: var(--color-error);
 }
 
-.edicion-precio {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
+/* ---------- Celular ---------- */
 
-.edicion-precio input {
-  padding: 0.5rem 0.625rem;
-  border: 2px solid var(--color-borde);
-  border-radius: var(--radio);
-  font: inherit;
-  background: var(--color-superficie);
-  color: inherit;
-  width: 10rem;
-}
-
-.edicion-precio .boton,
-.edicion-precio .boton-secundario {
-  padding: 0.5rem 0.75rem;
-}
-
-.edicion-precio input.edicion-nombre {
-  width: 18rem;
-}
-
-.nota {
-  margin: 0.75rem 0 0;
-  font-size: 0.85rem;
-}
-
-@media (max-width: 800px) {
-  .fila-resultado-campos,
-  .formulario-prueba {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .formulario-prueba-acciones {
-    margin-top: 0;
-    margin-bottom: 1rem;
-  }
-}
-
-/* El menú completo no entra: se abre con un botón. */
 @media (max-width: 760px) {
-  .boton-menu {
-    display: inline-block;
-    min-height: 2.5rem;
-  }
-
   .solo-angosto {
     display: inline;
   }
 
-  .solo-ancho {
-    display: none;
-  }
-
-  /* Panel que entra desde la derecha: "Cerrar" arriba y debajo las secciones, alineadas a la derecha. Cerrado,
-     no se ve ni se puede llegar con el teclado (visibility). */
-  .panel-menu {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 40;
-    width: min(17rem, 82vw);
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    padding: calc(0.75rem + env(safe-area-inset-top)) 1rem calc(1.25rem + env(safe-area-inset-bottom));
-    overflow-y: auto;
-    background: var(--color-superficie);
-    border-left: 2px solid var(--color-borde);
-    box-shadow: var(--sombra-alta);
-    transform: translateX(100%);
-    visibility: hidden;
-    transition: transform 0.2s ease-out, visibility 0.2s;
-  }
-
-  .menu-abierto .panel-menu {
-    transform: none;
-    visibility: visible;
-  }
-
-  .boton-cerrar-menu {
-    display: inline-block;
-    align-self: flex-end;
-    min-height: 2.5rem;
-  }
-
-  .panel-menu .menu {
-    flex: 0 0 auto;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-
-  .panel-menu .menu a {
-    padding: 0.875rem 0.75rem;
-    text-align: right;
-    font-size: 1.05rem;
-  }
-
-  .panel-menu .encabezado-usuario {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.5rem;
-    padding-top: 0.75rem;
-    border-top: 2px solid var(--color-borde);
-  }
-
-  .panel-menu .encabezado-usuario .boton-secundario {
-    padding: 0.75rem;
-  }
-
-  .fondo-menu {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 39;
-    background: rgba(15, 23, 32, 0.55);
-    animation: aparecer-fondo 0.2s ease-out;
+  .boton-info-demo {
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: calc(0.75rem + env(safe-area-inset-bottom));
+    padding: 0.75rem 1rem;
+    font-size: 0.9rem;
+    text-align: center;
   }
 }
 
 @media (max-width: 640px) {
-  /* Tamaño 16px: con menos, el iPhone agranda la pantalla al tocar un campo. */
-  input,
-  select,
-  textarea {
-    font-size: 16px;
-  }
-
   .contenedor {
     padding: 1rem 0.75rem;
   }
 
-  .tarjeta {
-    padding: 1rem;
-  }
-
-  .desplegable {
-    padding: 0;
-  }
-
-  .desplegable summary {
-    padding: 0.875rem 1rem;
-  }
-
-  .desplegable-contenido {
-    padding: 0.75rem 1rem 1rem;
-  }
-
-  .indicador {
-    padding: 0.75rem;
-  }
-
-  .filtros,
-  .filtros-asistencia,
-  .filtros-simple {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .filtros select {
-    width: 100%;
-  }
-
-  .fila-resultado-campos,
-  .formulario-prueba,
-  .formulario-perfil,
-  .formulario-membresia {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .acciones-pagos {
-    width: 100%;
-  }
-
-  .acciones .boton,
-  .acciones .boton-secundario,
-  .acciones .boton-eliminar,
-  .boton-inicio {
-    flex: 1 1 auto;
-  }
-
-  .boton-link {
-    min-height: 2.5rem;
-    padding: 0.5rem 0.625rem;
-  }
-
-  .chip {
-    padding: 0.5rem 0.875rem;
-  }
-
-  .link-discreto {
-    padding: 0.5rem 0;
-  }
-
-  .pago-plan select {
-    width: 100%;
-  }
-
   .sin-salto {
     white-space: normal;
-  }
-
-  /* Editar precio o nombre en la fila: el campo a todo el ancho y los botones a la derecha. */
-  .edicion-precio {
-    justify-content: flex-end;
-  }
-
-  .edicion-precio input,
-  .edicion-precio input.edicion-nombre {
-    width: 100%;
   }
 
   .texto-recortado {
@@ -2401,8 +543,7 @@ button.indicador:hover {
     background: var(--color-superficie);
   }
 
-  .tabla td,
-  .tabla td.numero {
+  .tabla td {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -2439,8 +580,10 @@ button.indicador:hover {
     display: none;
   }
 
-  /* Celda de acciones (Editar, Eliminar…): a la derecha, aunque ocupen dos líneas. */
+  /* Celda de acciones (Editar, Eliminar…): a la derecha, aunque ocupen dos líneas. "row" porque MUI pone
+     row-reverse en las celdas con align="right" y los botones quedaban a la izquierda y al revés. */
   .tabla td[data-etiqueta=""] {
+    flex-direction: row;
     justify-content: flex-end;
   }
 
@@ -2452,12 +595,8 @@ button.indicador:hover {
     gap: 0.25rem;
   }
 
-  .tabla td a:not(.boton-link, .boton-whatsapp, .boton) {
+  .tabla td a:not(.MuiButtonBase-root) {
     padding: 0.25rem 0;
-  }
-
-  .boton-whatsapp {
-    padding: 0.5rem 0.875rem;
   }
 
   /* Membresías en el celular: cada alumno en dos líneas (nombre y estado; deuda o vencimiento, y acciones). */
@@ -2469,8 +608,7 @@ button.indicador:hover {
     padding: 0.625rem 0.75rem;
   }
 
-  .tabla-cuotas td,
-  .tabla-cuotas td.numero {
+  .tabla-cuotas td {
     display: block;
     width: auto;
     padding: 0;
@@ -2482,8 +620,8 @@ button.indicador:hover {
     display: none;
   }
 
-  /* "td." para que pese más que ".tabla-cuotas td.numero": si no, la deuda vacía ("—") se seguía
-     viendo y el botón de WhatsApp quedaba solo en una tercera línea. */
+  /* "td." para que pese más que ".tabla-cuotas td": si no, la deuda vacía ("—") se seguía viendo y el botón de
+     WhatsApp quedaba solo en una tercera línea. */
   .tabla-cuotas td.celda-membresia,
   .tabla-cuotas td.oculta-celular {
     display: none;
@@ -2502,344 +640,4 @@ button.indicador:hover {
   .grafico-rotulo {
     font-size: 19px;
   }
-}
-
-/* En toda la app, el título de cada campo va en el color del texto y lo que se escribe, en gris:
-   se distinguen sin cambiar el tamaño ni el peso de la letra. Va al final para que ninguna regla de
-   un control en particular (color: inherit) lo pise. */
-:is(.campo, .filtros, .edicion-precio, .pago-plan, .lista-encabezado) :is(input, select, textarea),
-.buscador {
-  color: var(--color-texto-suave);
-}
-
-/* ---------- Rutina del alumno (link del celular, /r/:centro/:link) ---------- */
-
-.rutina-alumno {
-  max-width: 42rem;
-  margin: 0 auto;
-  padding: 1rem 1rem 3rem;
-}
-
-.rutina-alumno h1 {
-  margin: 0.75rem 0 0.25rem;
-}
-
-.rutina-alumno-marca {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-weight: 700;
-}
-
-.rutina-alumno-marca .logo {
-  width: 1.75rem;
-  height: 1.75rem;
-}
-
-/* Día, semana y estado del guardado quedan a la vista al deslizar. */
-.rutina-alumno-barra {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  margin: 1rem -1rem;
-  padding: 0.75rem 1rem 0.5rem;
-  background: var(--color-fondo);
-  border-bottom: 2px solid var(--color-borde);
-}
-
-.selector-chips {
-  display: flex;
-  gap: 0.5rem;
-  overflow-x: auto;
-  padding-bottom: 0.5rem;
-}
-
-.chip {
-  flex: 0 0 auto;
-  padding: 0.45rem 0.85rem;
-  border: 2px solid var(--color-borde);
-  border-radius: 999px;
-  background: var(--color-superficie);
-  color: var(--color-texto);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.chip-activo {
-  border-color: var(--color-primario);
-  background: var(--color-primario);
-  color: var(--color-sobre-primario);
-}
-
-.indicador-guardado {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--color-texto-suave);
-  text-align: right;
-}
-
-.indicador-guardado.estado-guardado {
-  color: var(--color-ok);
-}
-
-.estado-error {
-  color: var(--color-aviso);
-}
-
-.estado-cortado {
-  color: var(--color-error);
-}
-
-.ejercicio-alumno {
-  padding: 1rem;
-  margin-bottom: 1rem;
-}
-
-.ejercicio-alumno .campo {
-  margin-bottom: 0.75rem;
-}
-
-.ejercicio-alumno input,
-.ejercicio-alumno textarea {
-  font-size: max(1rem, 16px); /* 16px como mínimo: si no, el iPhone hace zoom al escribir */
-}
-
-.ejercicio-alumno-titulo {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
-}
-
-.ejercicio-alumno-titulo input,
-.ejercicio-alumno-titulo textarea,
-.series-alumno textarea {
-  padding: 0.5rem;
-  border: 2px solid var(--color-borde);
-  border-radius: var(--radio);
-  font-family: inherit;
-  font-weight: 600;
-  background: var(--color-superficie);
-  color: inherit;
-  width: 100%;
-  min-width: 0;
-}
-
-.ejercicio-alumno-titulo textarea:not(.ejercicio-alumno-numero) {
-  font-size: 1.1rem;
-  font-weight: 700;
-}
-
-.ejercicio-alumno-numero {
-  flex: 0 0 3.25rem;
-  text-align: center;
-}
-
-.ejercicio-alumno-dos {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
-}
-
-.series-alumno {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0.3rem;
-  margin: 0 -0.3rem 0.5rem;
-  table-layout: fixed;
-}
-
-.series-alumno th {
-  font-size: 0.8rem;
-  color: var(--color-texto-suave);
-  text-align: center;
-}
-
-.series-alumno td {
-  vertical-align: top;
-}
-
-.series-alumno textarea {
-  text-align: center;
-  padding: 0.5rem 0.2rem;
-}
-
-/* "Modelo Rutina 3": totales del día, casilla Completado y tres datos por renglón. */
-.totales-alumno {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-
-.total-alumno {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  padding: 0.6rem 0.75rem;
-}
-
-.total-alumno span {
-  font-size: 0.85rem;
-  color: var(--color-texto-suave);
-}
-
-.total-alumno strong {
-  font-size: clamp(1.05rem, 5vw, 1.3rem);
-  overflow-wrap: anywhere; /* números muy largos bajan de renglón en vez de salirse */
-}
-
-.barra-progreso-alumno {
-  height: 0.5rem;
-  border-radius: 999px;
-  background: var(--color-borde);
-  overflow: hidden;
-}
-
-.barra-progreso-alumno > div {
-  height: 100%;
-  background: var(--color-primario);
-  transition: width 0.3s;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .barra-progreso-alumno > div {
-    transition: none;
-  }
-}
-
-.ejercicio-hecho {
-  border-color: var(--color-ok);
-}
-
-/* "Ver video" de cada ejercicio en la rutina del alumno: abre el video de YouTube en una ventana. */
-.boton-video {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  width: 100%;
-  margin-bottom: 0.75rem;
-}
-
-.icono-video {
-  width: 1.1em;
-  height: 1.1em;
-}
-
-.video-invalido {
-  margin: 0 0 0.75rem;
-  font-size: 0.9rem;
-}
-
-/* El ancho también depende del alto de la pantalla: con el celular acostado, el video (16:9) más el título tienen
-   que entrar sin deslizar. */
-.dialogo-video {
-  width: min(56rem, calc(100% - 2rem), calc((100dvh - 9rem) * 16 / 9));
-  max-height: calc(100dvh - 1.5rem);
-}
-
-.dialogo-video-titulo {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
-}
-
-.dialogo-video-titulo h2 {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.dialogo-video-titulo button {
-  flex-shrink: 0;
-}
-
-.marco-video {
-  aspect-ratio: 16 / 9;
-  border-radius: var(--radio);
-  overflow: hidden;
-}
-
-.marco-video iframe {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border: 0;
-}
-
-.completado-alumno {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.completado-alumno input {
-  width: 1.4rem;
-  height: 1.4rem;
-  accent-color: var(--color-primario);
-}
-
-.ejercicio-alumno select {
-  font-size: max(1rem, 16px);
-}
-
-.ejercicio-alumno-tres {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.5rem;
-}
-
-.ejercicio-alumno-tres textarea,
-.ejercicio-alumno-dos textarea {
-  min-width: 0;
-  width: 100%;
-}
-
-.ejercicio-alumno-tres .campo,
-.ejercicio-alumno-dos .campo {
-  min-width: 0;
-}
-
-.volumen-alumno {
-  margin: -0.25rem 0 0.75rem;
-  color: var(--color-texto-suave);
-  overflow-wrap: anywhere;
-}
-
-.volumen-alumno output {
-  color: var(--color-texto);
-  font-weight: 700;
-}
-
-/* Crece con el texto (lo ajusta TextoQueCrece): sin barra ni manija para estirarlo. */
-.ejercicio-alumno .texto-que-crece {
-  resize: none;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-
-.boton-ancho {
-  width: 100%;
-}
-
-/* Ventana "Link para el alumno" */
-.campo-link {
-  width: 100%;
-  margin-bottom: 1rem;
-  padding: 0.5rem 0.75rem;
-  border: 2px solid var(--color-borde);
-  border-radius: var(--radio);
-  background: var(--color-fondo);
-  color: inherit;
-  font: inherit;
-}
-
-.acciones-compartir {
-  flex-wrap: wrap;
 }

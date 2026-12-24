@@ -3,6 +3,7 @@ import { z } from "zod";
 import { clienteDeCentro, enCentro } from "../../lib/centros";
 import { control } from "../../lib/control";
 import { ErrorHttp } from "../../lib/errores";
+import { Contador } from "../../lib/limite";
 import { guardarCambiosDelAlumno, rutinaParaAlumno } from "./rutina-alumno.service";
 
 // Rutas SIN sesión para el alumno: /api/publico/rutinas/:centro/:link. El link identifica una sola rutina de un solo
@@ -11,29 +12,15 @@ export const rutinaAlumnoRouter = Router();
 
 // Límite de pedidos por IP (en memoria): alcanza de sobra para ir anotando y frena a quien pruebe links al azar.
 const PEDIDOS_POR_VENTANA = 300;
-const MINUTOS_VENTANA = 10;
-const pedidosPorIp = new Map<string, { cantidad: number; desde: number }>();
+const pedidosPorIp = new Contador(10 * 60_000);
 
 const limitar: RequestHandler = (req, res, next) => {
-  const ahora = Date.now();
-  const ip = req.ip ?? "desconocida";
-  let registro = pedidosPorIp.get(ip);
-  if (!registro || ahora - registro.desde > MINUTOS_VENTANA * 60_000) {
-    registro = { cantidad: 0, desde: ahora };
-    pedidosPorIp.set(ip, registro);
-  }
-  registro.cantidad++;
-  if (registro.cantidad > PEDIDOS_POR_VENTANA) {
+  if (pedidosPorIp.sumar(req.ip ?? "desconocida") > PEDIDOS_POR_VENTANA) {
     res.status(429).json({ error: "Demasiados pedidos seguidos. Esperá unos minutos y volvé a intentar." });
     return;
   }
   next();
 };
-
-setInterval(() => {
-  const limite = Date.now() - MINUTOS_VENTANA * 60_000;
-  for (const [ip, { desde }] of pedidosPorIp) if (desde < limite) pedidosPorIp.delete(ip);
-}, 5 * 60_000).unref();
 
 const esquemaRuta = z.object({
   centro: z.coerce.number().int().positive(),

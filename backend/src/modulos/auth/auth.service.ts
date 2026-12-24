@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import type { Centro, Usuario } from ".prisma/client-control";
 import { env } from "../../config/env";
 import { control } from "../../lib/control";
+import { Contador } from "../../lib/limite";
 
 export const NOMBRE_COOKIE = "sesion";
 
@@ -16,32 +17,22 @@ export const MINUTOS_LINK_RECUPERACION = 30;
 const COSTO_BCRYPT = 12;
 
 // ---------- Límite de intentos ----------
-// Después de 5 contraseñas incorrectas desde la misma conexión, se bloquea por 15 minutos.
-// Se guarda en memoria (se reinicia al reiniciar el servidor): para un solo usuario alcanza.
+// Después de 5 contraseñas incorrectas desde la misma conexión (en 15 minutos desde la primera), se bloquea hasta que
+// se cumplan esos 15 minutos.
 const MAXIMO_INTENTOS = 5;
-const MINUTOS_BLOQUEO = 15;
-const intentosFallidos = new Map<string, { cantidad: number; primero: number }>();
+const intentosFallidos = new Contador(15 * 60_000);
 
 // Minutos que faltan para poder volver a intentar (0 = no está bloqueado).
 export function minutosDeBloqueo(clave: string) {
-  const intentos = intentosFallidos.get(clave);
-  if (!intentos) return 0;
-  const restante = intentos.primero + MINUTOS_BLOQUEO * 60_000 - Date.now();
-  if (restante <= 0) {
-    intentosFallidos.delete(clave); // pasó el plazo: se empieza a contar de nuevo
-    return 0;
-  }
-  return intentos.cantidad >= MAXIMO_INTENTOS ? Math.ceil(restante / 60_000) : 0;
+  return intentosFallidos.cantidad(clave) >= MAXIMO_INTENTOS ? intentosFallidos.minutosRestantes(clave) : 0;
 }
 
 export function registrarIntentoFallido(clave: string) {
-  const intentos = intentosFallidos.get(clave);
-  if (intentos) intentos.cantidad++;
-  else intentosFallidos.set(clave, { cantidad: 1, primero: Date.now() });
+  intentosFallidos.sumar(clave);
 }
 
 export function limpiarIntentos(clave: string) {
-  intentosFallidos.delete(clave);
+  intentosFallidos.borrar(clave);
 }
 
 export function hashearPassword(password: string) {
@@ -90,10 +81,15 @@ async function crearSesion(usuario: UsuarioConCentro, duracionMs: number) {
   return { token, expiraEn, usuario: datosPublicos(usuario) };
 }
 
+// Hash de una contraseña cualquiera, para comparar cuando el email no existe: así el login tarda lo mismo exista o
+// no, y nadie puede averiguar por el tiempo de respuesta qué emails tienen cuenta.
+let hashFalso: Promise<string> | undefined;
+
 // Con email y contraseña. El usuario de la demo no entra por acá: solo con el botón "Ver demo".
 export async function iniciarSesion(email: string, password: string) {
   const usuario = await control.usuario.findUnique({ where: { email }, ...conCentro });
-  if (!usuario || usuario.rol === "DEMO" || !(await bcrypt.compare(password, usuario.passwordHash)) || !puedeEntrar(usuario)) {
+  const correcta = await bcrypt.compare(password, usuario?.passwordHash ?? (await (hashFalso ??= hashearPassword(crypto.randomUUID()))));
+  if (!usuario || !correcta || usuario.rol === "DEMO" || !puedeEntrar(usuario)) {
     return null;
   }
   return crearSesion(usuario, DURACION_SESION_MS);
@@ -117,17 +113,10 @@ export async function iniciarSesionDemo() {
 
 // Límite de visitas a la demo por conexión, para que nadie llene la base de sesiones.
 const MAXIMO_VISITAS_DEMO_POR_HORA = 20;
-const visitasDemo = new Map<string, { cantidad: number; primera: number }>();
+const visitasDemo = new Contador(60 * 60_000);
 
 export function permitirVisitaDemo(clave: string) {
-  const ahora = Date.now();
-  const visitas = visitasDemo.get(clave);
-  if (!visitas || visitas.primera < ahora - 60 * 60_000) {
-    visitasDemo.set(clave, { cantidad: 1, primera: ahora });
-    return true;
-  }
-  visitas.cantidad++;
-  return visitas.cantidad <= MAXIMO_VISITAS_DEMO_POR_HORA;
+  return visitasDemo.sumar(clave) <= MAXIMO_VISITAS_DEMO_POR_HORA;
 }
 
 // Usuario de la sesión y nombre de la base de su gimnasio (null si la sesión no sirve).
